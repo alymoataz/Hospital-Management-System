@@ -1,4 +1,4 @@
-package org.example.project;
+package careflow;
 
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;

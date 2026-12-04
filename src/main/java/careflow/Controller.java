@@ -1,4 +1,4 @@
-package org.example.project;
+package careflow;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
