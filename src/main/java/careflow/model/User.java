@@ -4,12 +4,11 @@ import java.io.Serializable;
 
 public class User implements Identifiable, Serializable {
 
-    private final String id;
+    private String id;
     private String username;
     private String password;
     private Role role;
     private boolean active = true;
-    private static int count=0;
 
     public User( String username, String password, Role role) {
         if(!isValidString(username)||!isValidString(password))
@@ -19,8 +18,6 @@ public class User implements Identifiable, Serializable {
         if(role==null)
             throw new IllegalArgumentException("Role cant be null");
         this.role = role;
-        count++;
-        id="User "+count;
     }
 
     public boolean isValidString(String s){
@@ -36,4 +33,8 @@ public class User implements Identifiable, Serializable {
     public void setPassword(String password) { this.password = password; }
     public void setRole(Role role) { this.role = role; }
     public void setActive(boolean active) { this.active = active; }
+    @Override public void setId(String id) {
+        if (this.id != null) throw new IllegalStateException("ID is already set.");
+        this.id = id;
+    }
 }
