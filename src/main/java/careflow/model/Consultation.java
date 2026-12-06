@@ -1,16 +1,16 @@
-package consultation;
+package careflow.model;
 
-import observer.VisitNotifier;
-import prescription.Prescription;
+import careflow.util.VisitNotifier;
 
 public class Consultation {
 
     private String patientId;
     private String doctorId;
-    private Vitals vitals;
+    private VitalSigns vitalSigns;
     private String diagnosis;
     private String notes;
     private boolean finished;
+    private String prescriptionId;
 
     private VisitNotifier notifier;
 
@@ -23,8 +23,8 @@ public class Consultation {
         this.finished = false;
     }
 
-    public void recordVitals(Vitals vitals) {
-        this.vitals = vitals;
+    public void recordVitals(VitalSigns vitalSigns) {
+        this.vitalSigns = vitalSigns;
     }
 
     public void addDiagnosis(String diagnosis) {
@@ -41,8 +41,8 @@ public class Consultation {
         System.out.println("Patient ID: " + patientId);
         System.out.println("Doctor ID: " + doctorId);
 
-        if (vitals != null) {
-            vitals.displayVitals();
+        if (vitalSigns != null) {
+            vitalSigns.displayVitals();
         }
 
         System.out.println("Diagnosis: " + diagnosis);
@@ -50,7 +50,7 @@ public class Consultation {
     }
 
     public Prescription createPrescription() {
-        return new Prescription(patientId, doctorId);
+        return new Prescription(patientId, doctorId,prescriptionId);
     }
 
     public void finishVisit() {

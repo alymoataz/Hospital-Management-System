@@ -1,4 +1,4 @@
-package observer;
+package careflow.util;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,10 +16,12 @@ public class VisitNotifier {
         listeners.remove(listener);
     }
 
-    public void notifyVisitFinished(String patientId) {
+    public void notifyVisitFinished(VisitFinishedEvent event) {
 
-        for (VisitFinishedListener listener : listeners) {
-            listener.onVisitFinished(patientId);
+        for (VisitFinishedListener listener :
+                new ArrayList<>(listeners)) {
+
+            listener.onVisitFinished(event);
         }
     }
 }
