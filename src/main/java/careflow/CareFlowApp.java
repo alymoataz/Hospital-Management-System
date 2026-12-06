@@ -1,10 +1,13 @@
 package careflow;
 
+import careflow.gui.Dialogs;
 import careflow.gui.LoginController;
 import careflow.gui.MainController;
 import careflow.model.User;
 import careflow.service.AuthService;
 import careflow.service.UserService;
+import careflow.service.UserServiceImpl;
+import careflow.service.UserServiceProxy;
 import careflow.util.StorageException;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
@@ -23,12 +26,12 @@ public class CareFlowApp extends Application {
     public void start(Stage stage) {
         // create the services once; if the users file cannot be read, tell the user and stop
         try {
-            userService = new UserService();
-            userService.createDefaultUsers();
-            authService = new AuthService(userService);
+            UserServiceImpl realUserService = new UserServiceImpl();
+            realUserService.createDefaultUsers();
+            authService = new AuthService(realUserService);          // login needs no admin check
+            userService = new UserServiceProxy(realUserService);     // the screens only get the proxy
         } catch (StorageException e) {
-            Alert alert = new Alert(Alert.AlertType.ERROR, e.getMessage());
-            alert.showAndWait();
+            Dialogs.showError(e.getMessage());
             return;
         }
 
