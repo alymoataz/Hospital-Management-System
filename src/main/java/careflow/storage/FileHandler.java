@@ -10,25 +10,27 @@ public class FileHandler {
 
     public static <T extends Serializable> void save(String fileName, ArrayList<T> list) {
         File file = new File(fileName + ".ser");
-        File backup = new File("backup_" + fileName + ".ser");
+        File temp = new File("temp_" + fileName + ".ser");
 
-        // save the old file to the backup before saving
-        if (file.exists()) {
-            backup.delete();
-            file.renameTo(backup);
-        }
-
+        // 1. write the new data into the temp file, the real file is not touched yet
         try {
-            FileOutputStream fileOut = new FileOutputStream(file);
+            FileOutputStream fileOut = new FileOutputStream(temp);
             ObjectOutputStream objectOut = new ObjectOutputStream(fileOut);
             objectOut.writeObject(list);
             objectOut.close();
             fileOut.close();
-            backup.delete();
         } catch (IOException e) {
-            file.delete();
-            backup.renameTo(file);
+            temp.delete();
             throw new StorageException("Could not save " + fileName, e);
+        }
+
+        // 2. the new data is complete, so replace the old file with it
+        if (file.exists() && !file.delete()) {
+            temp.delete();
+            throw new StorageException("Could not save " + fileName, null);
+        }
+        if (!temp.renameTo(file)) {
+            throw new StorageException("Could not save " + fileName, null);
         }
     }
 
@@ -36,7 +38,7 @@ public class FileHandler {
     public static <T extends Serializable> ArrayList<T> load(String fileName) {
         File file = new File(fileName + ".ser");
         if (!file.exists()) {
-            return new ArrayList<T>();
+            return new ArrayList<T>();          // first run: nothing saved yet
         }
         try {
             FileInputStream fileIn = new FileInputStream(file);
