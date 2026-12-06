@@ -9,7 +9,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-
+import javafx.fxml.FXMLLoader;
+import java.io.IOException;
 public class MainController {
     @FXML private VBox navBox;
     @FXML private StackPane contentPane;
@@ -76,11 +77,24 @@ public class MainController {
 
     // placeholder for every screen. Each person replaces their own item with a real screen.
     private Parent createScreen(String name) {
+        if (name.equals("Users")) {
+            return loadUsersScreen();
+        }
         Label label = new Label(name + " screen is coming soon.");
         label.getStyleClass().add("empty-state");
         return new StackPane(label);
     }
-
+    private Parent loadUsersScreen() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/careflow/users-view.fxml"));
+            Parent root = loader.load();
+            UsersController controller = loader.getController();
+            controller.setServices(app.getUserService(), user);
+            return root;
+        } catch (IOException e) {
+            throw new RuntimeException("Could not load the users screen", e);
+        }
+    }
     @FXML
     private void handleLogout() {
         app.logout();

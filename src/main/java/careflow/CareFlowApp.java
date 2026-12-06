@@ -18,12 +18,12 @@ import java.io.IOException;
 public class CareFlowApp extends Application {
     private Scene scene;
     private AuthService authService;
-
+    private UserService userService;
     @Override
     public void start(Stage stage) {
         // create the services once; if the users file cannot be read, tell the user and stop
         try {
-            UserService userService = new UserService();
+            userService = new UserService();
             userService.createDefaultUsers();
             authService = new AuthService(userService);
         } catch (StorageException e) {
@@ -39,6 +39,7 @@ public class CareFlowApp extends Application {
         stage.setScene(scene);
         stage.show();
     }
+
 
     private Parent loadLogin() {
         try {
@@ -69,5 +70,9 @@ public class CareFlowApp extends Application {
     public void logout() {
         authService.logout();
         scene.setRoot(loadLogin());
+    }
+
+    public UserService getUserService() {
+        return userService;
     }
 }
