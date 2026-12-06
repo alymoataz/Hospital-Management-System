@@ -1,6 +1,7 @@
 package careflow;
 
 import careflow.gui.LoginController;
+import careflow.gui.MainController;
 import careflow.model.User;
 import careflow.service.AuthService;
 import careflow.service.UserService;
@@ -10,8 +11,6 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
-import javafx.scene.control.Label;
-import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
 import java.io.IOException;
@@ -22,6 +21,7 @@ public class CareFlowApp extends Application {
 
     @Override
     public void start(Stage stage) {
+        // create the services once; if the users file cannot be read, tell the user and stop
         try {
             UserService userService = new UserService();
             userService.createDefaultUsers();
@@ -32,7 +32,8 @@ public class CareFlowApp extends Application {
             return;
         }
 
-        scene = new Scene(loadLogin(), 900, 600);
+        // one scene for the whole app, the stylesheet is attached only here
+        scene = new Scene(loadLogin(), 1100, 700);
         scene.getStylesheets().add(getClass().getResource("/careflow/theme.css").toExternalForm());
         stage.setTitle("CareFlow");
         stage.setScene(scene);
@@ -42,17 +43,31 @@ public class CareFlowApp extends Application {
     private Parent loadLogin() {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/careflow/login-view.fxml"));
-            loader.setController(new LoginController(authService, this));
-            return loader.load();
+            Parent root = loader.load();
+            LoginController controller = loader.getController();
+            controller.setServices(authService, this);
+            return root;
         } catch (IOException e) {
             throw new RuntimeException("Could not load the login screen", e);
         }
     }
 
-    // placeholder until the real main window exists
+    // called by the login screen after a successful login
     public void showMainWindow(User user) {
-        Label welcome = new Label("Welcome, " + user.getUsername() + " (" + user.getRole() + ")");
-        welcome.getStyleClass().add("page-title");
-        scene.setRoot(new StackPane(welcome));
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/careflow/main-view.fxml"));
+            Parent root = loader.load();
+            MainController controller = loader.getController();
+            controller.setUser(user, this);
+            scene.setRoot(root);
+        } catch (IOException e) {
+            throw new RuntimeException("Could not load the main window", e);
+        }
+    }
+
+    // called by the Log out button
+    public void logout() {
+        authService.logout();
+        scene.setRoot(loadLogin());
     }
 }

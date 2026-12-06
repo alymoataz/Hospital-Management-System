@@ -1,0 +1,88 @@
+package careflow.gui;
+
+import careflow.CareFlowApp;
+import careflow.model.Role;
+import careflow.model.User;
+import javafx.fxml.FXML;
+import javafx.scene.Parent;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+
+public class MainController {
+    @FXML private VBox navBox;
+    @FXML private StackPane contentPane;
+    @FXML private Label pageTitleLabel;
+    @FXML private Label userNameLabel;
+    @FXML private Label userRoleLabel;
+
+    private User user;
+    private CareFlowApp app;
+    private Button activeButton;
+
+    // called by CareFlowApp right after the FXML is loaded
+    public void setUser(User user, CareFlowApp app) {
+        this.user = user;
+        this.app = app;
+
+        userNameLabel.setText(user.getUsername());
+        userRoleLabel.setText(user.getRole().toString());
+
+        // one sidebar button per menu item this role is allowed to see
+        String[] items = getMenuItems(user.getRole());
+        for (String item : items) {
+            Button button = new Button(item);
+            button.getStyleClass().add("nav-button");
+            button.setMaxWidth(Double.MAX_VALUE);
+            button.setOnAction(e -> showScreen(item, button));
+            navBox.getChildren().add(button);
+        }
+
+        // open the first screen of the menu
+        showScreen(items[0], (Button) navBox.getChildren().get(0));
+    }
+
+    // which sidebar items each role sees (from the roles table in the PDF)
+    private String[] getMenuItems(Role role) {
+        switch (role) {
+            case ADMIN:
+                return new String[]{"Overview", "Users", "Doctors", "Patients", "Appointments",
+                        "Patient Queue", "Consultations", "Pharmacy", "Billing", "Reports"};
+            case RECEPTIONIST:
+                return new String[]{"Patients", "Appointments", "Patient Queue"};
+            case DOCTOR:
+                return new String[]{"Appointments", "Patient Queue", "Consultations", "Patients"};
+            case PHARMACIST:
+                return new String[]{"Pharmacy"};
+            case ACCOUNTANT:
+                return new String[]{"Billing", "Reports"};
+            default:
+                return new String[]{};
+        }
+    }
+
+    private void showScreen(String name, Button button) {
+        if (activeButton != null) {
+            activeButton.getStyleClass().remove("nav-button-active");
+        }
+        button.getStyleClass().add("nav-button-active");
+        activeButton = button;
+
+        pageTitleLabel.setText(name);
+        contentPane.getChildren().clear();
+        contentPane.getChildren().add(createScreen(name));
+    }
+
+    // placeholder for every screen. Each person replaces their own item with a real screen.
+    private Parent createScreen(String name) {
+        Label label = new Label(name + " screen is coming soon.");
+        label.getStyleClass().add("empty-state");
+        return new StackPane(label);
+    }
+
+    @FXML
+    private void handleLogout() {
+        app.logout();
+    }
+}

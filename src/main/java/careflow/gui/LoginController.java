@@ -16,7 +16,8 @@ public class LoginController {
     private AuthService authService;
     private CareFlowApp app;
 
-    public LoginController(AuthService authService, CareFlowApp app) {
+    // called by CareFlowApp right after the FXML is loaded
+    public void setServices(AuthService authService, CareFlowApp app) {
         this.authService = authService;
         this.app = app;
     }

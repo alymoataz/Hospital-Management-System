@@ -7,7 +7,8 @@
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<StackPane styleClass="login-pane" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml">
+<StackPane styleClass="login-pane" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+           fx:controller="careflow.gui.LoginController">
     <VBox styleClass="login-card" spacing="12" maxWidth="360" maxHeight="-Infinity" alignment="CENTER_LEFT">
         <Label text="CareFlow" styleClass="login-title"/>
         <Label text="Sign in to continue" styleClass="page-subtitle"/>
