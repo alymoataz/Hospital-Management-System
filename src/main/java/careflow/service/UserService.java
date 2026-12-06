@@ -141,4 +141,23 @@ public class UserService {
         }
         return null;
     }
+    public void activateUser(User currentUser, User user) {
+        if (currentUser == null || currentUser.getRole() != Role.ADMIN) {
+            throw new UnauthorizedException("Only an admin can activate users.");
+        }
+        if (user == null) {
+            throw new IllegalArgumentException("User not found.");
+        }
+        if (user.isActive()) {
+            throw new IllegalArgumentException("Account is already active.");
+        }
+
+        user.setActive(true);
+        try {
+            FileHandler.save("users", users);
+        } catch (StorageException e) {
+            user.setActive(false);              // undo
+            throw e;
+        }
+    }
 }
