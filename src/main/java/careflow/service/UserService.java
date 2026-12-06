@@ -113,6 +113,9 @@ public class UserService {
         }
 
         boolean wasActive = user.isActive();
+        if(!wasActive){
+            throw new IllegalArgumentException("Account is already deactivated.");
+        }
         user.setActive(false);
         try {
             FileHandler.save("users", users);
