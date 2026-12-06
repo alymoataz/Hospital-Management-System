@@ -2,7 +2,7 @@ package careflow.model;
 
 import java.io.Serializable;
 
-public class User implements Identifiable, Serializable {
+public class User implements Identifiable {
 
     private String id;
     private String username;
