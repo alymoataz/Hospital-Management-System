@@ -1,52 +1,44 @@
 package careflow.model;
 
-public class PrescriptionItem {
+import java.io.Serializable;
 
-    private String prescriptionId;
+public class PrescriptionItem implements Serializable {
+
+    private String medicationId;
     private String dosage;
     private String frequency;
     private String duration;
     private String instructions;
+    private int quantity;
 
-    public PrescriptionItem(String prescriptionId,
+    public PrescriptionItem(String medicationId,
                             String dosage,
                             String frequency,
                             String duration,
-                            String instructions) {
+                            String instructions,
+                            int quantity) {
 
-        this.prescriptionId = prescriptionId;
+        this.medicationId = medicationId;
         this.dosage = dosage;
         this.frequency = frequency;
         this.duration = duration;
         this.instructions = instructions;
+        this.quantity = quantity;
     }
 
-    public String getPrescriptionId() {
-        return prescriptionId;
-    }
-
-    public String getDosage() {
-        return dosage;
-    }
-
-    public String getFrequency() {
-        return frequency;
-    }
-
-    public String getDuration() {
-        return duration;
-    }
-
-    public String getInstructions() {
-        return instructions;
-    }
+    public String getMedicationId() { return medicationId; }
+    public String getDosage() { return dosage; }
+    public String getFrequency() { return frequency; }
+    public String getDuration() { return duration; }
+    public String getInstructions() { return instructions; }
+    public int getQuantity() { return quantity; }
 
     public void displayPrescriptionItem() {
-
-        System.out.println("Prescription ID: " + prescriptionId);
+        System.out.println("Medication ID: " + medicationId);
         System.out.println("Dosage: " + dosage);
         System.out.println("Frequency: " + frequency);
         System.out.println("Duration: " + duration);
         System.out.println("Instructions: " + instructions);
+        System.out.println("Quantity: " + quantity);
     }
 }

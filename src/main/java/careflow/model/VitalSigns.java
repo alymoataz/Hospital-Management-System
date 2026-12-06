@@ -1,6 +1,6 @@
 package careflow.model;
 
-    public class VitalSigns {
+    public class VitalSigns implements java.io.Serializable {
 
         private double temperature;
         private int heartRate;
@@ -31,6 +31,8 @@ package careflow.model;
         public int getHeartRate() {
             return heartRate;
         }
+
+
 
         public void displayVitals() {
 

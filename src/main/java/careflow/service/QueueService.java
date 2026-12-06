@@ -1,5 +1,6 @@
 package careflow.service;
 
+import careflow.storage.FileHandler;
 import careflow.model.QueueEntry;
 import careflow.model.Priority;
 import careflow.model.QueueStatus;
@@ -10,13 +11,23 @@ import java.util.List;
 
 public class QueueService {
 
-    private List<QueueEntry> queue = new ArrayList<>();
+    private ArrayList<QueueEntry> queue;
+
+    public QueueService() {
+        queue = FileHandler.<QueueEntry>load("queue");
+    }
 
     public QueueEntry checkIn(String patientId,
-                              String token,
                               String doctorId,
                               Priority priority,
                               boolean hasAppointment) {
+
+        if (patientId == null || patientId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Patient ID is required.");
+        }
+        if (doctorId == null || doctorId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Doctor ID is required.");
+        }
 
         if (!hasAppointment) {
             throw new IllegalArgumentException(
@@ -34,24 +45,25 @@ public class QueueService {
                         "Patient is already checked in."
                 );
             }
-
-            if (entry.getToken().equals(token)) {
-                throw new IllegalArgumentException(
-                        "This token is already in use."
-                );
-            }
         }
 
+        String queueId = FileHandler.nextId("QUE", queue);
+        String token = "A-" + queueId.substring(queueId.lastIndexOf("-") + 1);
+
         QueueEntry entry = new QueueEntry(
-                patientId, token, doctorId, priority
+                queueId,
+                patientId,
+                token,
+                doctorId,
+                priority
         );
 
         queue.add(entry);
-
+        FileHandler.save("queue", queue);
         return entry;
     }
 
-    public QueueEntry callNext() {
+    public QueueEntry callNext(String doctorId) {
 
         queue.sort(
                 Comparator.comparingInt(
@@ -61,10 +73,11 @@ public class QueueService {
 
         for (QueueEntry entry : queue) {
 
-            if (entry.getStatus() == QueueStatus.WAITING) {
+            if (entry.getStatus() == QueueStatus.WAITING
+                    && entry.getDoctorId().equals(doctorId)) {
 
                 entry.setStatus(QueueStatus.CALLED);
-
+                FileHandler.save("queue", queue);
                 return entry;
             }
         }
@@ -80,6 +93,7 @@ public class QueueService {
                     && entry.getStatus() == QueueStatus.CALLED) {
 
                 entry.setStatus(QueueStatus.NO_SHOW);
+                FileHandler.save("queue", queue);
                 return;
             }
         }
@@ -97,6 +111,7 @@ public class QueueService {
                     && entry.getStatus() == QueueStatus.CALLED) {
 
                 entry.setStatus(QueueStatus.IN_CONSULTATION);
+                FileHandler.save("queue", queue);
                 return;
             }
         }
@@ -114,6 +129,7 @@ public class QueueService {
                     && entry.getStatus() == QueueStatus.IN_CONSULTATION) {
 
                 entry.setStatus(QueueStatus.COMPLETED);
+                FileHandler.save("queue", queue);
                 return;
             }
         }
