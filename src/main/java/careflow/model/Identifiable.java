@@ -1,7 +1,8 @@
 package careflow.model;
 
-// Every record kept in a Repository has a unique id
-public interface Identifiable {
+import java.io.Serializable;
 
+public interface Identifiable extends Serializable {
     String getId();
+    void setId(String id);
 }
