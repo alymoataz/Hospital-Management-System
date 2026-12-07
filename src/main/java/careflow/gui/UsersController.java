@@ -41,7 +41,11 @@ public class UsersController {
         empty.getStyleClass().add("empty-state");
         usersTable.setPlaceholder(empty);
 
-        roleCombo.getItems().addAll(Role.values());
+        for (Role role : Role.values()) { //fill combo box with all roles except admin
+            if (role != Role.ADMIN) {
+                roleCombo.getItems().add(role);
+            }
+        }
     }
 
     // called by MainController right after the FXML is loaded

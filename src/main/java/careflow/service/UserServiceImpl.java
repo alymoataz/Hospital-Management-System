@@ -48,6 +48,9 @@ public class UserServiceImpl implements UserService {
         if (role == null) {
             throw new IllegalArgumentException("Role is required.");
         }
+        if (role == Role.ADMIN) {
+            throw new IllegalArgumentException("There can only be one admin account.");
+        }
         if (findByUsername(username) != null) {
             throw new IllegalArgumentException("Username already exists.");
         }
@@ -90,6 +93,9 @@ public class UserServiceImpl implements UserService {
 
         if (user == null) {
             throw new IllegalArgumentException("User not found.");
+        }
+        if (user.getRole() == Role.ADMIN) {
+            throw new IllegalArgumentException("The admin account cannot be deactivated because it is the only admin.");
         }
         if (user.getId().equals(currentUser.getId())) {
             throw new IllegalArgumentException("You cannot deactivate your own account.");
