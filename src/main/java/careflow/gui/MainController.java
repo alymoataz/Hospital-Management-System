@@ -11,6 +11,8 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.fxml.FXMLLoader;
 import java.io.IOException;
+import careflow.gui.QueueScreen;
+import careflow.gui.ConsultationScreen;
 public class MainController {
     @FXML private VBox navBox;
     @FXML private StackPane contentPane;
@@ -77,11 +79,41 @@ public class MainController {
 
     // placeholder for every screen. Each person replaces their own item with a real screen.
     private Parent createScreen(String name) {
+
         if (name.equals("Users")) {
             return loadUsersScreen();
         }
+
+        if (name.equals("Patient Queue")) {
+
+            QueueScreen queueScreen =
+                    new QueueScreen(app.getQueueService());
+
+            queueScreen.setOnConsultationStarted(entry -> {
+
+                ConsultationScreen consultationScreen =
+                        new ConsultationScreen(app.getConsultationService());
+
+                consultationScreen.open(
+                        entry.getPatientId(),
+                        entry.getDoctorId()
+                );
+
+                pageTitleLabel.setText("Consultations");
+
+                contentPane.getChildren().setAll(consultationScreen);
+            });
+
+            return queueScreen;
+        }
+
+        if (name.equals("Consultations")) {
+            return new ConsultationScreen(app.getConsultationService());
+        }
+
         Label label = new Label(name + " screen is coming soon.");
         label.getStyleClass().add("empty-state");
+
         return new StackPane(label);
     }
     private Parent loadUsersScreen() {

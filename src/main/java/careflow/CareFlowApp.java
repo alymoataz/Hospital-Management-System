@@ -15,6 +15,9 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.stage.Stage;
+import careflow.service.QueueService;
+import careflow.service.ConsultationService;
+import careflow.util.VisitNotifier;
 
 import java.io.IOException;
 
@@ -22,6 +25,9 @@ public class CareFlowApp extends Application {
     private Scene scene;
     private AuthService authService;
     private UserService userService;
+    private VisitNotifier visitNotifier;
+    private QueueService queueService;
+    private ConsultationService consultationService;
     @Override
     public void start(Stage stage) {
         // create the services once; if the users file cannot be read, tell the user and stop
@@ -29,7 +35,11 @@ public class CareFlowApp extends Application {
             UserServiceImpl realUserService = new UserServiceImpl();
             realUserService.createDefaultAdmin();
             authService = new AuthService(realUserService);          // login needs no admin check
-            userService = new UserServiceProxy(realUserService);     // the screens only get the proxy
+            userService = new UserServiceProxy(realUserService); // the screens only get the proxy
+            visitNotifier = new VisitNotifier();
+            queueService = new QueueService();
+            consultationService = new ConsultationService(visitNotifier);
+            visitNotifier.addListener(queueService);
         } catch (StorageException e) {
             Dialogs.showError(e.getMessage());
             return;
@@ -77,5 +87,11 @@ public class CareFlowApp extends Application {
 
     public UserService getUserService() {
         return userService;
+    }
+    public QueueService getQueueService() {
+        return queueService;
+    }
+    public ConsultationService getConsultationService() {
+        return consultationService;
     }
 }
