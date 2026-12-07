@@ -18,7 +18,7 @@ public class UserServiceImpl implements UserService {
     }
 
     // first run only: one account per role
-    public void createDefaultUsers() {
+    public void createDefaultAdmin() {
         if (!users.isEmpty()) {
             return;
         }
@@ -27,22 +27,6 @@ public class UserServiceImpl implements UserService {
         User admin = new User("admin", "admin123", Role.ADMIN);
         admin.setId(FileHandler.nextId("ADMIN", users));
         users.add(admin);
-
-        User reception = new User("reception", "reception123", Role.RECEPTIONIST);
-        reception.setId(FileHandler.nextId("RECEPTIONIST", users));
-        users.add(reception);
-
-        User doctor = new User("doctor", "doctor123", Role.DOCTOR);
-        doctor.setId(FileHandler.nextId("DOCTOR", users));
-        users.add(doctor);
-
-        User pharmacist = new User("pharmacist", "pharmacist123", Role.PHARMACIST);
-        pharmacist.setId(FileHandler.nextId("PHARMACIST", users));
-        users.add(pharmacist);
-
-        User accountant = new User("accountant", "accountant123", Role.ACCOUNTANT);
-        accountant.setId(FileHandler.nextId("ACCOUNTANT", users));
-        users.add(accountant);
 
         try {
             FileHandler.save("users", users);

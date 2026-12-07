@@ -27,7 +27,7 @@ public class CareFlowApp extends Application {
         // create the services once; if the users file cannot be read, tell the user and stop
         try {
             UserServiceImpl realUserService = new UserServiceImpl();
-            realUserService.createDefaultUsers();
+            realUserService.createDefaultAdmin();
             authService = new AuthService(realUserService);          // login needs no admin check
             userService = new UserServiceProxy(realUserService);     // the screens only get the proxy
         } catch (StorageException e) {
