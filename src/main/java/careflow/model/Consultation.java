@@ -2,6 +2,7 @@
 package careflow.model;
 
 import careflow.util.VisitNotifier;
+import careflow.service.ConsultationService;
 
 public class Consultation
         implements Identifiable, java.io.Serializable {
@@ -11,7 +12,7 @@ public class Consultation
     private String consultationId;
     private String patientId;
     private String doctorId;
-
+    private String symptoms;
     private VitalSigns vitalSigns;
     private String diagnosis;
     private String notes;
@@ -20,16 +21,26 @@ public class Consultation
     private Prescription prescription;
 
 
-    public Consultation(String consultationId,
-                        String patientId,
-                        String doctorId,
-                        VisitNotifier notifier) {
+    public Consultation(String consultationId, String patientId,
+                        String doctorId, VisitNotifier notifier) {
 
+        this(consultationId, patientId, doctorId, notifier,
+                null, null, null, null, false, null);
+    }
+    public Consultation(String consultationId, String patientId,
+                        String doctorId,VisitNotifier notifier, String symptoms, VitalSigns vitalSigns,
+                        String diagnosis, String notes, boolean finished,
+                        Prescription prescription) {
         this.consultationId = consultationId;
         this.patientId = patientId;
         this.doctorId = doctorId;
         this.notifier = notifier;
-        this.finished = false;
+        this.symptoms = symptoms;
+        this.vitalSigns = vitalSigns;
+        this.diagnosis = diagnosis;
+        this.notes = notes;
+        this.finished = finished;
+        this.prescription = prescription;
     }
 
     // ID methods
@@ -82,6 +93,13 @@ public class Consultation
         return notes;
     }
 
+    public String getSymptoms() {
+        return symptoms;
+    }
+
+    public void setSymptoms(String symptoms) {
+        this.symptoms = symptoms;
+    }
     // Display consultation
     public void displayConsultation() {
 
@@ -119,6 +137,7 @@ public class Consultation
     public void setPrescription(Prescription prescription) {
         this.prescription = prescription;
     }
+
 
     // Finish visit
     public void finishVisit() {

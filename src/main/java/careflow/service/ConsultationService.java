@@ -73,6 +73,12 @@ public class ConsultationService {
         saveAll();
     }
 
+    public void addSymptoms(String consultationId, String symptoms) {
+        Consultation consultation = findConsultation(consultationId);
+        consultation.setSymptoms(symptoms);
+        saveAll();
+    }
+
     public Prescription createPrescription(String consultationId) {
 
         Consultation consultation = findConsultation(consultationId);
