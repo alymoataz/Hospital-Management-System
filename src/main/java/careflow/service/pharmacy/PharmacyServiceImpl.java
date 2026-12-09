@@ -1,8 +1,6 @@
 package careflow.service.pharmacy;
 
 import careflow.model.Medication;
-import careflow.model.Prescription;
-import careflow.model.PrescriptionItem;
 import careflow.model.billing.Invoice;
 import careflow.model.billing.InvoiceItem;
 import careflow.service.billing.InvoiceCreator;

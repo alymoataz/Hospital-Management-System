@@ -1,7 +1,6 @@
 package careflow.service.pharmacy;
 
 import careflow.model.Medication;
-import careflow.model.Prescription;
 import careflow.util.Result;
 
 import java.math.BigDecimal;

@@ -1,6 +1,5 @@
 package careflow.model.billing;
 
-import careflow.model.Identifiable;
 import careflow.util.Result;
 
 import java.io.Serializable;

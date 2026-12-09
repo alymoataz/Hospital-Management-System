@@ -1,6 +1,5 @@
 package careflow.storage;
 
-import careflow.model.Identifiable;
 import careflow.util.Result;
 
 import java.util.*;
