@@ -2,15 +2,18 @@ package careflow.service.billing;
 
 import careflow.model.billing.Invoice;
 import careflow.model.billing.InvoiceItem;
-import careflow.service.VisitFinishedEvent;
-import careflow.service.VisitFinishedListener;
 import careflow.util.Result;
+import careflow.util.VisitFinishedEvent;
+import careflow.util.VisitFinishedListener;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 // Observer pattern (behavioral)
 public class VisitInvoiceListener implements VisitFinishedListener {
+
+    // The visit event has no fee yet, so every consultation is billed at this fee.
+    private static final BigDecimal CONSULTATION_FEE = new BigDecimal("300.00");
 
     private final InvoiceCreator invoiceCreator;
 
@@ -21,16 +24,14 @@ public class VisitInvoiceListener implements VisitFinishedListener {
     @Override
     public void onVisitFinished(VisitFinishedEvent event) {
         // Scenario 2: invalid data received from another module.
-        BigDecimal fee = event.getConsultationFee();
-        if (fee == null || fee.signum() < 0) {
-            throw new BillingException("Visit " + event.getVisitId() + " has an invalid consultation fee.");
+        if (event.getPatientId() == null || event.getPatientId().isBlank()) {
+            throw new BillingException("Visit " + event.getConsultationId() + " has no patient.");
         }
-        InvoiceItem consultation = new InvoiceItem("Consultation - Dr. " + event.getDoctorName(), 1, fee);
-        Result<Invoice> result = invoiceCreator.createInvoice(event.getPatientId(), event.getPatientName(),
-                "Visit " + event.getVisitId(), List.of(consultation));
+        InvoiceItem consultation = new InvoiceItem("Consultation - Dr. " + event.getDoctorId(), 1, CONSULTATION_FEE);
+        Result<Invoice> result = invoiceCreator.createInvoice(event.getPatientId(), event.getPatientId(),
+                "Visit " + event.getConsultationId(), List.of(consultation));
         if (!result.isSuccess()) {
-            // P3 catches this around its notify call and shows the message to the doctor.
-            throw new BillingException("Visit " + event.getVisitId() + " could not be billed: " + result.getMessage());
+            throw new BillingException("Visit " + event.getConsultationId() + " could not be billed: " + result.getMessage());
         }
     }
 }

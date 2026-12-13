@@ -13,7 +13,7 @@ public class Medication implements Identifiable, Serializable {
     // Version number for saved files.
     private static final long serialVersionUID = 1L;
 
-    private final String id;
+    private String id;
     private final String name;
     private final BigDecimal unitPrice;
     private final int reorderLevel;  // at or below this stock the medication counts as "low stock"
@@ -64,6 +64,11 @@ public class Medication implements Identifiable, Serializable {
     @Override
     public String getId() {
         return id;
+    }
+
+    @Override
+    public void setId(String id) {
+        this.id = Objects.requireNonNull(id);
     }
 
     public String getName() {

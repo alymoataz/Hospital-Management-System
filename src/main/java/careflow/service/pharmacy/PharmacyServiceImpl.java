@@ -5,7 +5,6 @@ import careflow.model.billing.Invoice;
 import careflow.model.billing.InvoiceItem;
 import careflow.service.billing.InvoiceCreator;
 import careflow.storage.Repository;
-import careflow.storage.StorageException;
 import careflow.util.Result;
 
 import java.math.BigDecimal;

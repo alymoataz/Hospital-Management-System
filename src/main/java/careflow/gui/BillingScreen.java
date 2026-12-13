@@ -163,7 +163,7 @@ public class BillingScreen extends BorderPane {
         }
         Optional<BigDecimal> amount = Money.parse(amountField.getText());
         if (amount.isEmpty()) {
-            Dialogs.error("Enter an amount like 150 or 99.50.");
+            Dialogs.showError("Enter an amount like 150 or 99.50.");
             return;
         }
         // Payments cannot be undone, so ask first.
@@ -189,7 +189,7 @@ public class BillingScreen extends BorderPane {
         dialog.showAndWait().ifPresent(text -> {
             Optional<BigDecimal> amount = Money.parse(text);
             if (amount.isEmpty()) {
-                Dialogs.error("Enter an amount like 50 or 12.50.");
+                Dialogs.showError("Enter an amount like 50 or 12.50.");
             } else {
                 show(service.applyDiscount(invoice.getId(), amount.get()));
             }
@@ -212,7 +212,7 @@ public class BillingScreen extends BorderPane {
         }
         Optional<BigDecimal> value = Money.parse(amount.getText());
         if (value.isEmpty()) {
-            Dialogs.error("Enter an amount like 200 or 75.50.");
+            Dialogs.showError("Enter an amount like 200 or 75.50.");
             return;
         }
         show(service.addServiceCharge(invoice.getId(), description.getText(), value.get()));
@@ -223,10 +223,10 @@ public class BillingScreen extends BorderPane {
     // Shows the result. After a success the list is reloaded so it shows the saved invoice.
     private void show(Result<Invoice> result) {
         if (result.isSuccess()) {
-            Dialogs.info(result.getMessage());
+            Dialogs.showSuccess(result.getMessage());
             refresh();
         } else {
-            Dialogs.error(result.getMessage());
+            Dialogs.showError(result.getMessage());
         }
     }
 
@@ -255,7 +255,7 @@ public class BillingScreen extends BorderPane {
     private Invoice requireSelection() {
         Invoice invoice = invoiceTable.getSelectionModel().getSelectedItem();
         if (invoice == null) {
-            Dialogs.error("Select an invoice first.");
+            Dialogs.showError("Select an invoice first.");
         }
         return invoice;
     }
