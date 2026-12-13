@@ -7,7 +7,7 @@ import careflow.util.UnauthorizedException;
 import java.util.ArrayList;
 
 public class UserServiceProxy implements UserService {
-    private UserService real;
+    private UserService real; //expecting userServiceImpl object
 
     public UserServiceProxy(UserService real) {
         this.real = real;
