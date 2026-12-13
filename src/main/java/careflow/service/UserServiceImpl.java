@@ -19,7 +19,7 @@ public class UserServiceImpl implements UserService {
 
     // first run only: one account per role
     public void createDefaultAdmin() {
-        if (!users.isEmpty()) { // if list isnt empty return 
+        if (!users.isEmpty()) { // if list isnt empty return
             return;
         }
         ArrayList<User> old = new ArrayList<User>(users);
@@ -32,7 +32,7 @@ public class UserServiceImpl implements UserService {
             FileHandler.save("users", users);
         } catch (StorageException e) {
             users = old;
-            throw e;
+            throw e; // to be catched in another try catch block in other method
         }
     }
 
