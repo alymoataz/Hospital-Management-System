@@ -19,7 +19,7 @@ public class UserServiceImpl implements UserService {
 
     // first run only: one account per role
     public void createDefaultAdmin() {
-        if (!users.isEmpty()) {
+        if (!users.isEmpty()) { // if list isnt empty return 
             return;
         }
         ArrayList<User> old = new ArrayList<User>(users);
