@@ -85,6 +85,8 @@ public class PharmacyScreen extends BorderPane {
         refresh();
     }
 
+
+
     // Brings in new prescriptions and reloads everything. Called when the screen opens and by Refresh.
     public void refresh() {
         showProblems(problemsLabel, bringInNewWork.get());
