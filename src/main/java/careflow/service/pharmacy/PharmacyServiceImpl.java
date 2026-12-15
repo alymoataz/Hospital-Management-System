@@ -7,17 +7,16 @@ import careflow.model.pharmacy.PharmacyPrescription;
 import careflow.model.pharmacy.PharmacyPrescriptionItem;
 import careflow.model.pharmacy.StockCheck;
 import careflow.service.billing.InvoiceCreator;
+import careflow.storage.FileHandler;
 import careflow.storage.PharmacyBillingFileStore;
 import careflow.storage.PharmacyBillingStore;
+import careflow.util.StorageException;
 
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
@@ -25,11 +24,10 @@ import java.util.Objects;
 // reject, and the medication inventory. Dispensing also bills the patient through billing.
 public class PharmacyServiceImpl implements PharmacyService {
 
-    // Where the pharmacy saves its data when the app runs. No other module uses these file names.
-    public static final Path DEFAULT_MEDICATIONS_FILE = Path.of("data", "pharmacy_medications.ser");
-    public static final Path DEFAULT_PRESCRIPTIONS_FILE = Path.of("data", "pharmacy_prescriptions.ser");
-
-    private static final String ID_PREFIX = "MED-";
+    // FileHandler saves these as pharmacy_medications.ser and pharmacy_prescriptions.ser.
+    // No other module uses these names.
+    public static final String DEFAULT_MEDICATIONS_FILE = "pharmacy_medications";
+    public static final String DEFAULT_PRESCRIPTIONS_FILE = "pharmacy_prescriptions";
 
     private final PharmacyBillingStore<Medication> medicationStore;
     private final PharmacyBillingStore<PharmacyPrescription> prescriptionStore;
@@ -47,12 +45,12 @@ public class PharmacyServiceImpl implements PharmacyService {
         try {
             this.medications = new ArrayList<>(medicationStore.loadAll());
             this.prescriptions = new ArrayList<>(prescriptionStore.loadAll());
-        } catch (IOException e) {
+        } catch (StorageException e) {
             throw new PharmacyException("The pharmacy data could not be loaded: " + e.getMessage());
         }
     }
 
-    // A ready-made service that saves to data/pharmacy_medications.ser and data/pharmacy_prescriptions.ser.
+    // A ready-made service that saves through the team's FileHandler.
     public static PharmacyServiceImpl openDefault(InvoiceCreator billing) {
         return new PharmacyServiceImpl(new PharmacyBillingFileStore<>(DEFAULT_MEDICATIONS_FILE),
                 new PharmacyBillingFileStore<>(DEFAULT_PRESCRIPTIONS_FILE), billing);
@@ -60,19 +58,24 @@ public class PharmacyServiceImpl implements PharmacyService {
 
     // ---------------- Prescriptions ----------------
 
-    // Handoff from Person 3: a doctor wrote this prescription during a consultation.
+    // Handoff from Person 3: a doctor wrote this prescription during a visit.
     @Override
     public void receivePrescription(PharmacyPrescription prescription) {
         if (prescription == null) {
             throw new PharmacyException("No prescription was given.");
         }
-        if (findPrescriptionOrNull(prescription.getId()) != null) {
+        if (hasPrescription(prescription.getId())) {
             throw new PharmacyException("Prescription " + prescription.getId() + " was already sent to the pharmacy.");
         }
         List<PharmacyPrescription> updated = new ArrayList<>(prescriptions);
         updated.add(prescription.copy());
         savePrescriptions(updated);
         prescriptions = updated;
+    }
+
+    @Override
+    public boolean hasPrescription(String prescriptionId) {
+        return prescriptionId != null && findPrescriptionOrNull(prescriptionId) != null;
     }
 
     @Override
@@ -174,10 +177,14 @@ public class PharmacyServiceImpl implements PharmacyService {
 
     @Override
     public Medication addMedication(String name, BigDecimal unitPrice, int stock, int reorderLevel) {
-        if (findMedicationByName(name) != null) {
-            throw new PharmacyException(name.trim() + " is already in the inventory. Use Restock to add units.");
+        for (Medication medication : medications) {
+            if (medication.hasName(name)) {
+                throw new PharmacyException(name.trim() + " is already in the inventory. Use Restock to add units.");
+            }
         }
-        Medication medication = new Medication(nextMedicationId(), name, unitPrice, stock, reorderLevel);
+        // Same ID style as the rest of the team: MED-1, MED-2, ...
+        String id = FileHandler.nextId("MED", new ArrayList<>(medications));
+        Medication medication = new Medication(id, name, unitPrice, stock, reorderLevel);
         List<Medication> updated = new ArrayList<>(medications);
         updated.add(medication);
         saveMedications(updated);
@@ -204,7 +211,7 @@ public class PharmacyServiceImpl implements PharmacyService {
         Map<String, Integer> left = new HashMap<>();   // medication ID -> units not promised yet
         List<StockCheck> checks = new ArrayList<>();
         for (PharmacyPrescriptionItem item : prescription.getItems()) {
-            Medication medication = findMedicationByName(item.getMedicationName());
+            Medication medication = findMedicationFor(item.getMedicationName());
             int canDispense = 0;
             if (medication != null) {
                 int available = left.getOrDefault(medication.getId(), medication.getStock());
@@ -254,7 +261,8 @@ public class PharmacyServiceImpl implements PharmacyService {
 
         // 2. Bill the patient for what was given (handoff to billing).
         try {
-            billing.createInvoice(changed.getPatientId(), "Pharmacy (prescription " + changed.getId() + ")", charges);
+            billing.createInvoice(changed.getPatientId(), changed.getId(),
+                    "Pharmacy (prescription " + changed.getId() + ")", charges);
         } catch (RuntimeException e) {
             undo(oldMedications, oldPrescriptions);
             throw new PharmacyException("Nothing was dispensed, because the invoice could not be created. " + e.getMessage());
@@ -269,7 +277,7 @@ public class PharmacyServiceImpl implements PharmacyService {
         try {
             medicationStore.saveAll(oldMedications);
             prescriptionStore.saveAll(oldPrescriptions);
-        } catch (IOException ignored) {
+        } catch (StorageException ignored) {
             // The data in memory is correct again. Each file is corrected the next time it is saved.
         }
     }
@@ -277,7 +285,7 @@ public class PharmacyServiceImpl implements PharmacyService {
     private void saveMedications(List<Medication> updated) {
         try {
             medicationStore.saveAll(updated);
-        } catch (IOException e) {
+        } catch (StorageException e) {
             throw new PharmacyException("The change was not saved, so it was undone. " + e.getMessage());
         }
     }
@@ -285,7 +293,7 @@ public class PharmacyServiceImpl implements PharmacyService {
     private void savePrescriptions(List<PharmacyPrescription> updated) {
         try {
             prescriptionStore.saveAll(updated);
-        } catch (IOException e) {
+        } catch (StorageException e) {
             throw new PharmacyException("The change was not saved, so it was undone. " + e.getMessage());
         }
     }
@@ -322,9 +330,10 @@ public class PharmacyServiceImpl implements PharmacyService {
         throw new PharmacyException("Medication " + medicationId.trim() + " was not found.");
     }
 
-    private Medication findMedicationByName(String name) {
+    // Finds the medication the doctor meant: by ID ("MED-1") or by name ("Paracetamol 500mg").
+    private Medication findMedicationFor(String written) {
         for (Medication medication : medications) {
-            if (medication.hasName(name)) {
+            if (medication.matches(written)) {
                 return medication;
             }
         }
@@ -336,18 +345,5 @@ public class PharmacyServiceImpl implements PharmacyService {
         List<T> updated = new ArrayList<>(list);
         updated.set(list.indexOf(original), changed);
         return updated;
-    }
-
-    // Next free number: MED-001, MED-002, ...
-    private String nextMedicationId() {
-        int highest = 0;
-        for (Medication medication : medications) {
-            try {
-                highest = Math.max(highest, Integer.parseInt(medication.getId().substring(ID_PREFIX.length())));
-            } catch (RuntimeException ignored) {
-                // an ID in another format doesn't count
-            }
-        }
-        return String.format(Locale.ROOT, "%s%03d", ID_PREFIX, highest + 1);
     }
 }

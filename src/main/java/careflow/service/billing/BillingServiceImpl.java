@@ -5,26 +5,23 @@ import careflow.model.billing.Invoice;
 import careflow.model.billing.InvoiceItem;
 import careflow.model.billing.Money;
 import careflow.model.billing.Payment;
+import careflow.storage.FileHandler;
 import careflow.storage.PharmacyBillingFileStore;
 import careflow.storage.PharmacyBillingStore;
+import careflow.util.StorageException;
 
-import java.io.IOException;
 import java.math.BigDecimal;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 
 // Billing (Module 7): invoices, full or partial payments, payment history and balances.
 public class BillingServiceImpl implements BillingService {
 
-    // Where invoices are saved when the app runs. No other module uses this file name.
-    public static final Path DEFAULT_FILE = Path.of("data", "billing_invoices.ser");
-
-    private static final String ID_PREFIX = "INV-";
+    // FileHandler saves the invoices as billing_invoices.ser. No other module uses this name.
+    public static final String DEFAULT_FILE_NAME = "billing_invoices";
 
     private final PharmacyBillingStore<Invoice> store;
     private List<Invoice> invoices;
@@ -34,24 +31,42 @@ public class BillingServiceImpl implements BillingService {
         this.store = Objects.requireNonNull(store);
         try {
             this.invoices = new ArrayList<>(store.loadAll());
-        } catch (IOException e) {
+        } catch (StorageException e) {
             throw new BillingException("The invoices could not be loaded: " + e.getMessage());
         }
     }
 
-    // A ready-made service that saves to data/billing_invoices.ser.
+    // A ready-made service that saves through the team's FileHandler.
     public static BillingServiceImpl openDefault() {
-        return new BillingServiceImpl(new PharmacyBillingFileStore<>(DEFAULT_FILE));
+        return new BillingServiceImpl(new PharmacyBillingFileStore<>(DEFAULT_FILE_NAME));
     }
 
     @Override
-    public Invoice createInvoice(String patientId, String description, List<InvoiceItem> items) {
-        Invoice invoice = new Invoice(nextId(), patientId, description, items);
+    public Invoice createInvoice(String patientId, String reference, String description, List<InvoiceItem> items) {
+        if (hasInvoiceFor(reference)) {
+            throw new BillingException("There is already an invoice for " + reference.trim() + ".");
+        }
+        // Same ID style as the rest of the team: INV-1, INV-2, ...
+        String id = FileHandler.nextId("INV", new ArrayList<>(invoices));
+        Invoice invoice = new Invoice(id, patientId, reference, description, items);
         List<Invoice> updated = new ArrayList<>(invoices);
         updated.add(invoice);
         save(updated);
         invoices = updated;
         return invoice.copy();
+    }
+
+    @Override
+    public boolean hasInvoiceFor(String reference) {
+        if (reference == null || reference.isBlank()) {
+            return false;
+        }
+        for (Invoice invoice : invoices) {
+            if (invoice.getReference().equalsIgnoreCase(reference.trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -156,7 +171,7 @@ public class BillingServiceImpl implements BillingService {
     private void save(List<Invoice> updated) {
         try {
             store.saveAll(updated);
-        } catch (IOException e) {
+        } catch (StorageException e) {
             throw new BillingException("The change was not saved, so it was undone. " + e.getMessage());
         }
     }
@@ -175,18 +190,5 @@ public class BillingServiceImpl implements BillingService {
 
     private static boolean samePatient(Invoice invoice, String patientId) {
         return patientId != null && invoice.getPatientId().equalsIgnoreCase(patientId.trim());
-    }
-
-    // Next free number: INV-0001, INV-0002, ...
-    private String nextId() {
-        int highest = 0;
-        for (Invoice invoice : invoices) {
-            try {
-                highest = Math.max(highest, Integer.parseInt(invoice.getId().substring(ID_PREFIX.length())));
-            } catch (RuntimeException ignored) {
-                // an ID in another format doesn't count
-            }
-        }
-        return String.format(Locale.ROOT, "%s%04d", ID_PREFIX, highest + 1);
     }
 }

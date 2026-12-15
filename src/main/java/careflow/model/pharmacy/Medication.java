@@ -1,16 +1,16 @@
 package careflow.model.pharmacy;
 
+import careflow.model.Identifiable;
 import careflow.model.billing.Money;
 
-import java.io.Serializable;
 import java.math.BigDecimal;
 
 // A medication in the pharmacy inventory.
-public class Medication implements Serializable {
+public class Medication implements Identifiable {
 
     private static final long serialVersionUID = 1L;
 
-    private final String id;
+    private String id;
     private final String name;
     private final BigDecimal unitPrice;
     private final int reorderLevel;   // at or below this stock the medication counts as "low stock"
@@ -90,13 +90,28 @@ public class Medication implements Serializable {
         return otherName != null && name.equalsIgnoreCase(otherName.trim());
     }
 
+    // True when what the doctor wrote is this medication's ID or name, e.g. "MED-1" or "paracetamol 500mg".
+    public boolean matches(String written) {
+        return written != null && (id.equalsIgnoreCase(written.trim()) || hasName(written));
+    }
+
     // A separate copy. Services change the copy and keep it only if saving works.
     public Medication copy() {
         return new Medication(this);
     }
 
+    @Override
     public String getId() {
         return id;
+    }
+
+    // Required by the team's Identifiable interface.
+    @Override
+    public void setId(String id) {
+        if (id == null || id.isBlank()) {
+            throw new PharmacyException("Medication ID is missing.");
+        }
+        this.id = id.trim();
     }
 
     public String getName() {

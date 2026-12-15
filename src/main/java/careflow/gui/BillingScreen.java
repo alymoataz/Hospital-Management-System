@@ -15,6 +15,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
@@ -22,29 +23,33 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static careflow.gui.PharmacyBillingUi.addColumn;
+import static careflow.gui.PharmacyBillingUi.button;
+import static careflow.gui.PharmacyBillingUi.card;
 import static careflow.gui.PharmacyBillingUi.dateTime;
 import static careflow.gui.PharmacyBillingUi.parseWholeNumber;
 import static careflow.gui.PharmacyBillingUi.selectWhere;
 import static careflow.gui.PharmacyBillingUi.setUp;
-import static careflow.gui.PharmacyBillingUi.showError;
-import static careflow.gui.PharmacyBillingUi.showInfo;
+import static careflow.gui.PharmacyBillingUi.showProblems;
+import static careflow.gui.PharmacyBillingUi.title;
 
 // Billing screen (Module 7), for the accountant.
 // Invoices (all, or one patient's), their items, payment history, full or partial payments,
 // a discount before the first payment, extra charges, and what a patient still owes.
-// It is a BorderPane, so the main window can show it with setCenter(new BillingScreen(billingService)).
 public class BillingScreen extends BorderPane {
 
     private final BillingService billing;
+    private final Supplier<List<String>> bringInNewWork;   // brings in finished visits; returns problems
 
+    private final Label problemsLabel = new Label();
     private final TextField patientField = new TextField();
     private final Label totalsLabel = new Label();
     private final TableView<Invoice> invoiceTable = new TableView<>();
     private final Label invoiceInfo = new Label();
     private final TableView<InvoiceItem> itemTable = new TableView<>();
-    private final Label paymentsTitle = new Label("Payment history");
+    private final Label paymentsTitle = title("Payment history");
     private final TableView<Payment> paymentTable = new TableView<>();
     private final TextField amountField = new TextField();
     private final TextField chargeDescription = new TextField();
@@ -54,38 +59,45 @@ public class BillingScreen extends BorderPane {
     private String patientFilter = "";   // "" means all patients
 
     public BillingScreen(BillingService billing) {
+        this(billing, List::of);
+    }
+
+    public BillingScreen(BillingService billing, Supplier<List<String>> bringInNewWork) {
         this.billing = Objects.requireNonNull(billing);
+        this.bringInNewWork = Objects.requireNonNull(bringInNewWork);
 
-        Label title = new Label("Billing");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+        problemsLabel.getStyleClass().add("error-label");
+        problemsLabel.setWrapText(true);
 
-        // Filter by patient
+        // Invoices, with a filter by patient
         patientField.setPromptText("Patient ID");
+        patientField.setPrefColumnCount(9);
         patientField.setOnAction(e -> filterByPatient(patientField.getText()));
-        Button showPatient = new Button("Show patient");
-        showPatient.setOnAction(e -> filterByPatient(patientField.getText()));
-        Button showAll = new Button("Show all");
-        showAll.setOnAction(e -> {
-            patientField.clear();
-            filterByPatient("");
-        });
-        Button refreshButton = new Button("Refresh");
-        refreshButton.setOnAction(e -> refresh());
-        HBox filterRow = new HBox(8, new Label("Patient:"), patientField, showPatient, showAll, refreshButton);
-        filterRow.setAlignment(Pos.CENTER_LEFT);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox invoicesHeader = new HBox(8, title("Invoices"), spacer, new Label("Patient:"), patientField,
+                button("Show patient", "btn-primary", () -> filterByPatient(patientField.getText())),
+                button("Show all", "btn-secondary", () -> {
+                    patientField.clear();
+                    filterByPatient("");
+                }),
+                button("Refresh", "btn-secondary", this::refresh));
+        invoicesHeader.setAlignment(Pos.CENTER_LEFT);
 
-        // Invoices
-        setUp(invoiceTable, "No invoices yet.");
-        addColumn(invoiceTable, "Invoice", Invoice::getId);
-        addColumn(invoiceTable, "Patient", Invoice::getPatientId);
+        setUp(invoiceTable, "No invoices yet. A visit's invoice appears here when the doctor completes it.");
+        addColumn(invoiceTable, "Invoice", Invoice::getId).setPrefWidth(70);
+        addColumn(invoiceTable, "Patient", Invoice::getPatientId).setPrefWidth(70);
         addColumn(invoiceTable, "For", Invoice::getDescription).setPrefWidth(230);
-        addColumn(invoiceTable, "Date", i -> dateTime(i.getCreatedAt()));
-        addColumn(invoiceTable, "Total", i -> Money.format(i.getTotal()));
-        addColumn(invoiceTable, "Paid", i -> Money.format(i.getAmountPaid()));
-        addColumn(invoiceTable, "Balance", i -> Money.format(i.getBalance()));
-        addColumn(invoiceTable, "Status", Invoice::getStatus);
+        addColumn(invoiceTable, "Date", i -> dateTime(i.getCreatedAt())).setPrefWidth(135);
+        addColumn(invoiceTable, "Total", i -> Money.format(i.getTotal())).setPrefWidth(90);
+        addColumn(invoiceTable, "Paid", i -> Money.format(i.getAmountPaid())).setPrefWidth(90);
+        addColumn(invoiceTable, "Balance", i -> Money.format(i.getBalance())).setPrefWidth(90);
+        addColumn(invoiceTable, "Status", Invoice::getStatus).setPrefWidth(115);
+        invoiceTable.setMinHeight(120);
         invoiceTable.getSelectionModel().selectedItemProperty()
                 .addListener((observable, oldValue, selected) -> showInvoice(selected));
+        VBox invoicesCard = card(invoicesHeader, totalsLabel, invoiceTable);
+        VBox.setVgrow(invoiceTable, Priority.ALWAYS);
 
         // Items and payments of the selected invoice
         setUp(itemTable, "Select an invoice to see its items.");
@@ -95,17 +107,16 @@ public class BillingScreen extends BorderPane {
         addColumn(itemTable, "Total", i -> Money.format(i.getTotal()));
 
         setUp(paymentTable, "No payments yet.");
-        addColumn(paymentTable, "Date", p -> dateTime(p.getPaidAt()));
+        addColumn(paymentTable, "Date", p -> dateTime(p.getPaidAt())).setPrefWidth(135);
         addColumn(paymentTable, "Invoice", Payment::getInvoiceId);
         addColumn(paymentTable, "Amount", p -> Money.format(p.getAmount()));
 
-        Label itemsTitle = new Label("Items");
-        itemsTitle.setStyle("-fx-font-weight: bold;");
-        paymentsTitle.setStyle("-fx-font-weight: bold;");
-        VBox itemsBox = new VBox(4, itemsTitle, itemTable);
+        itemTable.setPrefHeight(130);
+        itemTable.setMinHeight(120);
+        paymentTable.setPrefHeight(130);
+        paymentTable.setMinHeight(120);
+        VBox itemsBox = new VBox(4, title("Items"), itemTable);
         VBox paymentsBox = new VBox(4, paymentsTitle, paymentTable);
-        VBox.setVgrow(itemTable, Priority.ALWAYS);
-        VBox.setVgrow(paymentTable, Priority.ALWAYS);
         HBox.setHgrow(itemsBox, Priority.ALWAYS);
         HBox.setHgrow(paymentsBox, Priority.ALWAYS);
         HBox details = new HBox(12, itemsBox, paymentsBox);
@@ -114,9 +125,9 @@ public class BillingScreen extends BorderPane {
         amountField.setPromptText("Amount");
         amountField.setPrefColumnCount(10);
         HBox payRow = new HBox(8, new Label("Amount:"), amountField,
-                invoiceButton("Pay amount", this::payAmount),
-                invoiceButton("Pay full balance", this::payFullBalance),
-                invoiceButton("Apply discount", this::applyDiscount));
+                invoiceButton("Pay amount", "btn-primary", this::payAmount),
+                invoiceButton("Pay full balance", "btn-success", this::payFullBalance),
+                invoiceButton("Apply discount", "btn-secondary", this::applyDiscount));
         payRow.setAlignment(Pos.CENTER_LEFT);
 
         chargeDescription.setPromptText("Description, e.g. Blood test");
@@ -124,23 +135,24 @@ public class BillingScreen extends BorderPane {
         chargePrice.setPromptText("Price");
         chargePrice.setPrefColumnCount(8);
         HBox chargeRow = new HBox(8, new Label("New charge:"), chargeDescription, new Label("Qty"), chargeQuantity,
-                chargePrice, invoiceButton("Add charge", this::addCharge));
+                chargePrice, invoiceButton("Add charge", "btn-secondary", this::addCharge));
         chargeRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(chargeDescription, Priority.ALWAYS);
 
-        VBox center = new VBox(8, filterRow, totalsLabel, invoiceTable, invoiceInfo, details, payRow, chargeRow);
-        VBox.setVgrow(invoiceTable, Priority.ALWAYS);
-        VBox.setVgrow(details, Priority.ALWAYS);
+        invoiceInfo.setWrapText(true);
+        invoiceInfo.getStyleClass().add("card-title");
+        VBox selectedCard = card(invoiceInfo, details, payRow, chargeRow);
 
-        setPadding(new Insets(12));
-        setTop(title);
+        VBox center = new VBox(12, problemsLabel, invoicesCard, selectedCard);
+        VBox.setVgrow(invoicesCard, Priority.ALWAYS);
         setCenter(center);
-        BorderPane.setMargin(title, new Insets(0, 0, 8, 0));
         refresh();
     }
 
-    // Reloads the invoices from the service. Call it when the screen is shown again.
+    // Brings in new visits' invoices and reloads the screen. Called when the screen opens and by Refresh.
     public void refresh() {
+        showProblems(problemsLabel, bringInNewWork.get());
+
         Invoice selected = invoiceTable.getSelectionModel().getSelectedItem();
         String selectedId = selected == null ? null : selected.getId();
 
@@ -239,22 +251,21 @@ public class BillingScreen extends BorderPane {
     private void onSelectedInvoice(Function<Invoice, String> action) {
         Invoice selected = invoiceTable.getSelectionModel().getSelectedItem();
         if (selected == null) {
-            showError("Select an invoice first.");
+            Dialogs.showError("Select an invoice first.");
             return;
         }
         try {
-            showInfo(action.apply(selected));
+            Dialogs.showSuccess(action.apply(selected));
         } catch (IllegalStateException | IllegalArgumentException e) {
             // BillingException is an IllegalStateException, and a wrongly typed number is an
             // IllegalArgumentException: show the message instead of crashing.
-            showError(e.getMessage());
+            Dialogs.showError(e.getMessage());
         }
         refresh();
     }
 
-    private Button invoiceButton(String text, Runnable action) {
-        Button button = new Button(text);
-        button.setOnAction(e -> action.run());
+    private Button invoiceButton(String text, String styleClass, Runnable action) {
+        Button button = button(text, styleClass, action);
         invoiceButtons.add(button);
         return button;
     }

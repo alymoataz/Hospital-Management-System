@@ -15,6 +15,9 @@ public interface PharmacyService {
 
     void receivePrescription(PharmacyPrescription prescription);
 
+    // True when the pharmacy already received the prescription with this ID.
+    boolean hasPrescription(String prescriptionId);
+
     List<PharmacyPrescription> getPendingPrescriptions();
 
     List<PharmacyPrescription> getAllPrescriptions();

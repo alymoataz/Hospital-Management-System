@@ -3,46 +3,57 @@ package careflow.service.billing;
 import careflow.model.billing.BillingException;
 import careflow.model.billing.Invoice;
 import careflow.model.billing.InvoiceItem;
+import careflow.util.VisitFinishedEvent;
+import careflow.util.VisitFinishedListener;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 // Observer pattern (behavioral), the observer side.
-// Handoff: Person 3's consultation module announces "visit finished" to everything registered with it.
-// This class is billing's reaction to that announcement: it creates the consultation invoice.
-// It takes plain values (IDs and fee), so it doesn't depend on any of Person 3's classes.
-public class VisitInvoiceListener {
+// Person 3's consultation module announces a finished visit with a VisitFinishedEvent
+// (their VisitNotifier is the subject). This listener is billing's reaction to that event:
+// it creates the consultation invoice. A visit is never billed twice.
+public class VisitInvoiceListener implements VisitFinishedListener {
 
-    // Used when the visit doesn't come with its own fee.
-    public static final BigDecimal DEFAULT_CONSULTATION_FEE = new BigDecimal("300.00");
+    // The fee for one consultation.
+    public static final BigDecimal CONSULTATION_FEE = new BigDecimal("300.00");
 
-    private final InvoiceCreator invoiceCreator;
+    private final InvoiceCreator billing;
 
-    public VisitInvoiceListener(InvoiceCreator invoiceCreator) {
-        if (invoiceCreator == null) {
-            throw new IllegalArgumentException("invoiceCreator is required");
+    public VisitInvoiceListener(InvoiceCreator billing) {
+        if (billing == null) {
+            throw new IllegalArgumentException("billing is required");
         }
-        this.invoiceCreator = invoiceCreator;
+        this.billing = billing;
     }
 
-    public Invoice onVisitFinished(String visitId, String patientId, String doctorId) {
-        return onVisitFinished(visitId, patientId, doctorId, DEFAULT_CONSULTATION_FEE);
+    @Override
+    public void onVisitFinished(VisitFinishedEvent event) {
+        if (event == null) {
+            throw new BillingException("No visit was given.");
+        }
+        billVisit(event.getConsultationId(), event.getPatientId(), event.getDoctorId(), CONSULTATION_FEE);
     }
 
-    public Invoice onVisitFinished(String visitId, String patientId, String doctorId, BigDecimal fee) {
-        // Invalid data from another module gives a clear message instead of a crash.
+    // Creates the visit's invoice and returns it, or returns null when the visit already has one.
+    // Invalid data from another module gives a clear message instead of a crash.
+    public Invoice billVisit(String consultationId, String patientId, String doctorId, BigDecimal fee) {
+        if (consultationId == null || consultationId.isBlank()) {
+            throw new BillingException("The visit has no consultation ID, so it can't be billed.");
+        }
         if (patientId == null || patientId.isBlank()) {
-            throw new BillingException("Visit " + text(visitId) + " has no patient, so it can't be billed.");
+            throw new BillingException("Visit " + consultationId.trim() + " has no patient, so it can't be billed.");
         }
         if (fee == null || fee.signum() <= 0) {
             throw new BillingException("The consultation fee must be greater than zero.");
         }
-        String description = text(visitId).isEmpty() ? "Consultation" : "Consultation (visit " + text(visitId) + ")";
-        String line = text(doctorId).isEmpty() ? "Consultation fee" : "Consultation fee (doctor " + text(doctorId) + ")";
-        return invoiceCreator.createInvoice(patientId, description, List.of(new InvoiceItem(line, 1, fee)));
-    }
-
-    private static String text(String value) {
-        return value == null ? "" : value.trim();
+        if (billing.hasInvoiceFor(consultationId)) {
+            return null;
+        }
+        String line = (doctorId == null || doctorId.isBlank())
+                ? "Consultation fee"
+                : "Consultation fee (doctor " + doctorId.trim() + ")";
+        return billing.createInvoice(patientId, consultationId, "Consultation (visit " + consultationId.trim() + ")",
+                List.of(new InvoiceItem(line, 1, fee)));
     }
 }

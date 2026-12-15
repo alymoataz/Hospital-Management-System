@@ -11,7 +11,6 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.Separator;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
@@ -20,36 +19,41 @@ import javafx.scene.control.TextInputDialog;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import static careflow.gui.PharmacyBillingUi.addColumn;
+import static careflow.gui.PharmacyBillingUi.button;
+import static careflow.gui.PharmacyBillingUi.card;
 import static careflow.gui.PharmacyBillingUi.dateTime;
 import static careflow.gui.PharmacyBillingUi.parseWholeNumber;
 import static careflow.gui.PharmacyBillingUi.selectWhere;
 import static careflow.gui.PharmacyBillingUi.setUp;
-import static careflow.gui.PharmacyBillingUi.showError;
-import static careflow.gui.PharmacyBillingUi.showInfo;
+import static careflow.gui.PharmacyBillingUi.showProblems;
+import static careflow.gui.PharmacyBillingUi.title;
 
 // Pharmacy screen (Module 6), for the pharmacist.
 // Prescriptions tab: pending prescriptions, stock check, dispense all / dispense available / reject.
 // Inventory tab: medications, low stock, restock and add a new medication.
-// It is a BorderPane, so the main window can show it with setCenter(new PharmacyScreen(pharmacyService)).
 public class PharmacyScreen extends BorderPane {
 
     private final PharmacyService pharmacy;
+    private final Supplier<List<String>> bringInNewWork;   // brings in finished visits; returns problems
 
+    private final Label problemsLabel = new Label();
     private final TableView<PharmacyPrescription> prescriptionTable = new TableView<>();
     private final TableView<StockCheck> stockTable = new TableView<>();
-    private final CheckBox showHandled = new CheckBox("Show dispensed and rejected prescriptions too");
+    private final CheckBox showHandled = new CheckBox("Show dispensed and rejected too");
     private final Label selectedInfo = new Label();
-    private final Button dispenseButton = new Button("Dispense all");
-    private final Button dispenseAvailableButton = new Button("Dispense available");
-    private final Button rejectButton = new Button("Reject...");
+    private final Button dispenseButton = button("Dispense all", "btn-primary", () -> dispense(false));
+    private final Button dispenseAvailableButton = button("Dispense available", "btn-secondary", () -> dispense(true));
+    private final Button rejectButton = button("Reject...", "btn-danger", this::reject);
 
     private final TableView<Medication> inventoryTable = new TableView<>();
     private final Label lowStockLabel = new Label();
@@ -60,24 +64,29 @@ public class PharmacyScreen extends BorderPane {
     private final TextField reorderField = new TextField();
 
     public PharmacyScreen(PharmacyService pharmacy) {
-        this.pharmacy = Objects.requireNonNull(pharmacy);
+        this(pharmacy, List::of);
+    }
 
-        Label title = new Label("Pharmacy");
-        title.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
+    public PharmacyScreen(PharmacyService pharmacy, Supplier<List<String>> bringInNewWork) {
+        this.pharmacy = Objects.requireNonNull(pharmacy);
+        this.bringInNewWork = Objects.requireNonNull(bringInNewWork);
+
         TabPane tabs = new TabPane(
                 new Tab("Prescriptions", buildPrescriptionsTab()),
                 new Tab("Inventory", buildInventoryTab()));
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        problemsLabel.getStyleClass().add("error-label");
+        problemsLabel.setWrapText(true);
+        BorderPane.setMargin(problemsLabel, new Insets(0, 0, 8, 0));
 
-        setPadding(new Insets(12));
-        setTop(title);
+        setTop(problemsLabel);
         setCenter(tabs);
-        BorderPane.setMargin(title, new Insets(0, 0, 8, 0));
         refresh();
     }
 
-    // Reloads everything from the service. Call it when the screen is shown again.
+    // Brings in new prescriptions and reloads everything. Called when the screen opens and by Refresh.
     public void refresh() {
+        showProblems(problemsLabel, bringInNewWork.get());
         refreshPrescriptions();
         refreshInventory();
     }
@@ -85,7 +94,7 @@ public class PharmacyScreen extends BorderPane {
     // ---------------- Prescriptions tab ----------------
 
     private VBox buildPrescriptionsTab() {
-        setUp(prescriptionTable, "No prescriptions are waiting.");
+        setUp(prescriptionTable, "No prescriptions are waiting. They arrive here when a doctor completes a visit.");
         addColumn(prescriptionTable, "Prescription", PharmacyPrescription::getId);
         addColumn(prescriptionTable, "Patient", PharmacyPrescription::getPatientId);
         addColumn(prescriptionTable, "Doctor", PharmacyPrescription::getDoctorId);
@@ -106,22 +115,23 @@ public class PharmacyScreen extends BorderPane {
         addColumn(stockTable, "Availability", c -> pendingSelected() ? c.getAvailability() : "-").setPrefWidth(130);
         addColumn(stockTable, "Given", c -> c.getItem().getDispensedQuantity());
 
-        dispenseButton.setOnAction(e -> dispense(false));
-        dispenseAvailableButton.setOnAction(e -> dispense(true));
-        rejectButton.setOnAction(e -> reject());
-        Button refreshButton = new Button("Refresh");
-        refreshButton.setOnAction(e -> refresh());
-
-        HBox topRow = new HBox(12, showHandled, refreshButton);
-        topRow.setAlignment(Pos.CENTER_LEFT);
-        Label stockTitle = new Label("Stock check");
-        stockTitle.setStyle("-fx-font-weight: bold;");
-        HBox actions = new HBox(8, dispenseButton, dispenseAvailableButton, rejectButton);
-
-        VBox box = new VBox(8, topRow, prescriptionTable, stockTitle, selectedInfo, stockTable, actions);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox listHeader = new HBox(12, title("Prescriptions"), spacer, showHandled,
+                button("Refresh", "btn-secondary", this::refresh));
+        listHeader.setAlignment(Pos.CENTER_LEFT);
+        VBox listCard = card(listHeader, prescriptionTable);
         VBox.setVgrow(prescriptionTable, Priority.ALWAYS);
+
+        selectedInfo.setWrapText(true);
+        HBox actions = new HBox(8, dispenseButton, dispenseAvailableButton, rejectButton);
+        VBox stockCard = card(title("Stock check"), selectedInfo, stockTable, actions);
         VBox.setVgrow(stockTable, Priority.ALWAYS);
-        box.setPadding(new Insets(10, 0, 0, 0));
+
+        VBox box = new VBox(12, listCard, stockCard);
+        VBox.setVgrow(listCard, Priority.ALWAYS);
+        VBox.setVgrow(stockCard, Priority.ALWAYS);
+        box.setPadding(new Insets(12, 0, 0, 0));
         return box;
     }
 
@@ -180,7 +190,7 @@ public class PharmacyScreen extends BorderPane {
     private void dispense(boolean onlyAvailable) {
         PharmacyPrescription selected = selectedPrescription();
         if (selected == null) {
-            showError("Select a prescription first.");
+            Dialogs.showError("Select a prescription first.");
             return;
         }
         try {
@@ -188,14 +198,15 @@ public class PharmacyScreen extends BorderPane {
                     ? pharmacy.dispenseAvailable(selected.getId())
                     : pharmacy.dispense(selected.getId());
             if (result.getStatus() == DispenseStatus.DISPENSED) {
-                showInfo("Prescription " + result.getId() + " was dispensed in full. An invoice was created for patient "
-                        + result.getPatientId() + ".");
+                Dialogs.showSuccess("Prescription " + result.getId() + " was dispensed in full. "
+                        + "An invoice was created for patient " + result.getPatientId() + ".");
             } else {
-                showInfo("Prescription " + result.getId() + " was partially dispensed. The invoice covers only what was given.");
+                Dialogs.showSuccess("Prescription " + result.getId() + " was partially dispensed. "
+                        + "The invoice covers only what was given.");
             }
         } catch (IllegalStateException | IllegalArgumentException e) {
             // PharmacyException is an IllegalStateException: show the message instead of crashing.
-            showError(e.getMessage());
+            Dialogs.showError(e.getMessage());
         }
         refresh();
     }
@@ -203,7 +214,7 @@ public class PharmacyScreen extends BorderPane {
     private void reject() {
         PharmacyPrescription selected = selectedPrescription();
         if (selected == null) {
-            showError("Select a prescription first.");
+            Dialogs.showError("Select a prescription first.");
             return;
         }
         TextInputDialog dialog = new TextInputDialog();
@@ -213,9 +224,9 @@ public class PharmacyScreen extends BorderPane {
         dialog.showAndWait().ifPresent(reason -> {
             try {
                 pharmacy.reject(selected.getId(), reason);
-                showInfo("Prescription " + selected.getId() + " was rejected.");
+                Dialogs.showSuccess("Prescription " + selected.getId() + " was rejected.");
             } catch (IllegalStateException | IllegalArgumentException e) {
-                showError(e.getMessage());
+                Dialogs.showError(e.getMessage());
             }
             refresh();
         });
@@ -231,13 +242,15 @@ public class PharmacyScreen extends BorderPane {
         addColumn(inventoryTable, "In stock", Medication::getStock);
         addColumn(inventoryTable, "Reorder at", Medication::getReorderLevel);
         addColumn(inventoryTable, "Stock level", m -> m.isOutOfStock() ? "Out of stock" : m.isLowStock() ? "Low" : "OK");
+        lowStockLabel.setWrapText(true);
 
         restockQuantity.setPromptText("Quantity");
         restockQuantity.setPrefColumnCount(8);
-        Button restockButton = new Button("Restock selected");
-        restockButton.setOnAction(e -> restock());
-        HBox restockRow = new HBox(8, new Label("Add units to the selected medication:"), restockQuantity, restockButton);
+        HBox restockRow = new HBox(8, new Label("Add units to the selected medication:"), restockQuantity,
+                button("Restock selected", "btn-secondary", this::restock));
         restockRow.setAlignment(Pos.CENTER_LEFT);
+        VBox listCard = card(title("Medications"), inventoryTable, lowStockLabel, restockRow);
+        VBox.setVgrow(inventoryTable, Priority.ALWAYS);
 
         nameField.setPromptText("Name, e.g. Paracetamol 500mg");
         priceField.setPromptText("Price");
@@ -246,18 +259,14 @@ public class PharmacyScreen extends BorderPane {
         stockField.setPrefColumnCount(6);
         reorderField.setPromptText("Reorder level");
         reorderField.setPrefColumnCount(8);
-        Button addButton = new Button("Add medication");
-        addButton.setOnAction(e -> addMedication());
-        HBox addRow = new HBox(8, nameField, priceField, stockField, reorderField, addButton);
+        HBox addRow = new HBox(8, nameField, priceField, stockField, reorderField,
+                button("Add medication", "btn-primary", this::addMedication));
         HBox.setHgrow(nameField, Priority.ALWAYS);
+        VBox addCard = card(title("Add a new medication"), addRow);
 
-        Label addTitle = new Label("Add a new medication");
-        addTitle.setStyle("-fx-font-weight: bold;");
-        lowStockLabel.setWrapText(true);
-
-        VBox box = new VBox(8, inventoryTable, lowStockLabel, restockRow, new Separator(), addTitle, addRow);
-        VBox.setVgrow(inventoryTable, Priority.ALWAYS);
-        box.setPadding(new Insets(10, 0, 0, 0));
+        VBox box = new VBox(12, listCard, addCard);
+        VBox.setVgrow(listCard, Priority.ALWAYS);
+        box.setPadding(new Insets(12, 0, 0, 0));
         return box;
     }
 
@@ -273,28 +282,29 @@ public class PharmacyScreen extends BorderPane {
         for (Medication medication : pharmacy.getLowStockMedications()) {
             lowNames.add(medication.getName() + " (" + medication.getStock() + ")");
         }
+        lowStockLabel.getStyleClass().removeAll("error-label", "success-label");
         if (lowNames.isEmpty()) {
             lowStockLabel.setText("No medication is low on stock.");
-            lowStockLabel.setStyle("");
+            lowStockLabel.getStyleClass().add("success-label");
         } else {
             lowStockLabel.setText("Low on stock, order more: " + String.join(", ", lowNames));
-            lowStockLabel.setStyle("-fx-text-fill: #b00020;");
+            lowStockLabel.getStyleClass().add("error-label");
         }
     }
 
     private void restock() {
         Medication selected = inventoryTable.getSelectionModel().getSelectedItem();
         if (selected == null) {
-            showError("Select a medication in the table first.");
+            Dialogs.showError("Select a medication in the table first.");
             return;
         }
         try {
             int quantity = parseWholeNumber("quantity", restockQuantity.getText());
             Medication updated = pharmacy.restock(selected.getId(), quantity);
             restockQuantity.clear();
-            showInfo(updated.getName() + " now has " + updated.getStock() + " in stock.");
+            Dialogs.showSuccess(updated.getName() + " now has " + updated.getStock() + " in stock.");
         } catch (IllegalStateException | IllegalArgumentException e) {
-            showError(e.getMessage());
+            Dialogs.showError(e.getMessage());
         }
         refresh();   // the stock check of pending prescriptions changes too
     }
@@ -310,9 +320,9 @@ public class PharmacyScreen extends BorderPane {
             priceField.clear();
             stockField.clear();
             reorderField.clear();
-            showInfo(added.getName() + " was added as " + added.getId() + ".");
+            Dialogs.showSuccess(added.getName() + " was added as " + added.getId() + ".");
         } catch (IllegalStateException | IllegalArgumentException e) {
-            showError(e.getMessage());
+            Dialogs.showError(e.getMessage());
         }
         refresh();
     }

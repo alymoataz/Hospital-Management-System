@@ -49,7 +49,7 @@ public class StockCheck {
 
     // A short sentence for error messages.
     public String describeProblem() {
-        String name = item.getMedicationName();
+        String name = getMedicationName();
         return switch (availability) {
             case NOT_IN_INVENTORY -> name + " is not in the inventory";
             case OUT_OF_STOCK -> name + " is out of stock";
@@ -66,8 +66,9 @@ public class StockCheck {
         return medication;
     }
 
+    // The inventory name when the medication was found, otherwise what the doctor wrote.
     public String getMedicationName() {
-        return item.getMedicationName();
+        return medication == null ? item.getMedicationName() : medication.getName();
     }
 
     public int getPrescribed() {
