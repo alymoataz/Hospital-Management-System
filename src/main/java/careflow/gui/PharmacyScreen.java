@@ -1,5 +1,6 @@
 package careflow.gui;
 
+import careflow.model.pharmacy.Medication;
 import careflow.model.billing.Money;
 import careflow.model.pharmacy.DispenseStatus;
 import careflow.model.pharmacy.Medication;

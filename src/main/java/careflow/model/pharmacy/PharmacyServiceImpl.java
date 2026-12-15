@@ -1,6 +1,6 @@
 package careflow.service.pharmacy;
 
-import careflow.gui.PharmacyService;
+import careflow.service.pharmacy.PharmacyService;
 import careflow.model.billing.InvoiceItem;
 import careflow.model.pharmacy.Medication;
 import careflow.model.pharmacy.PharmacyException;
@@ -8,7 +8,6 @@ import careflow.model.pharmacy.PharmacyPrescription;
 import careflow.model.pharmacy.PharmacyPrescriptionItem;
 import careflow.model.pharmacy.StockCheck;
 import careflow.service.billing.InvoiceCreator;
-import careflow.storage.FileHandler;
 import careflow.storage.PharmacyBillingFileStore;
 import careflow.storage.PharmacyBillingStore;
 import careflow.util.StorageException;

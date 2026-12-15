@@ -1,5 +1,6 @@
 package careflow.service.pharmacy;
 
+import careflow.model.pharmacy.Medication;
 import careflow.model.pharmacy.PharmacyPrescription;
 import careflow.model.pharmacy.StockCheck;
 
