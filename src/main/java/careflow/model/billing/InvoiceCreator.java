@@ -1,4 +1,4 @@
-package careflow.service.billing;
+package careflow.model.billing;
 
 import careflow.model.billing.Invoice;
 import careflow.model.billing.InvoiceItem;

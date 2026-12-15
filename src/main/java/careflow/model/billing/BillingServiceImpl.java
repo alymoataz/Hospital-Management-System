@@ -1,6 +1,7 @@
-package careflow.service.billing;
+package careflow.model.billing;
 
 import careflow.model.billing.*;
+import careflow.service.billing.BillingService;
 import careflow.storage.FileHandler;
 import careflow.storage.PharmacyBillingFileStore;
 import careflow.storage.PharmacyBillingStore;

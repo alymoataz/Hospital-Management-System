@@ -1,8 +1,9 @@
-package careflow.service.billing;
+package careflow.model.billing;
 
 import careflow.model.billing.BillingException;
 import careflow.model.billing.Invoice;
 import careflow.model.billing.InvoiceItem;
+import careflow.service.billing.InvoiceCreator;
 import careflow.util.VisitFinishedEvent;
 import careflow.util.VisitFinishedListener;
 
@@ -18,7 +19,7 @@ public class VisitInvoiceListener implements VisitFinishedListener {
     // The fee for one consultation.
     public static final BigDecimal CONSULTATION_FEE = new BigDecimal("300.00");
 
-    private final InvoiceCreator billing;
+    private final careflow.service.billing.InvoiceCreator billing;
 
     public VisitInvoiceListener(InvoiceCreator billing) {
         if (billing == null) {

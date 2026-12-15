@@ -1,7 +1,8 @@
-package careflow.service.billing;
+package careflow.model.billing;
 
 import careflow.model.billing.Invoice;
 import careflow.model.billing.Payment;
+import careflow.service.billing.InvoiceCreator;
 
 import java.math.BigDecimal;
 import java.util.List;

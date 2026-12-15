@@ -1,4 +1,4 @@
-package careflow.service.pharmacy;
+package careflow.model.pharmacy;
 
 import careflow.model.pharmacy.PharmacyPrescription;
 import careflow.model.pharmacy.StockCheck;
