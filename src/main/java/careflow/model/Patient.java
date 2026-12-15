@@ -1,14 +1,12 @@
 package careflow.model;
 
-import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Patient implements Serializable {
-    private static final long serialVersionUID = 1L;
+public class Patient implements Identifiable {
 
-    private final String id;
+    private String id;
     private String name;
     private String phoneNumber;
     private LocalDate dateOfBirth;
@@ -28,8 +26,14 @@ public class Patient implements Serializable {
     }
 
 
+    @Override
     public String getId() {
         return id;
+    }
+
+    @Override
+    public void setId(String id) {
+        this.id = id;
     }
 
     public String getName() {
