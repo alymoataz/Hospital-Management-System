@@ -5,7 +5,7 @@ import careflow.model.Prescription;
 import careflow.model.PrescriptionItem;
 import careflow.model.pharmacy.PharmacyPrescription;
 import careflow.service.billing.VisitInvoiceListener;
-import careflow.service.pharmacy.PharmacyService;
+import careflow.gui.PharmacyService;
 import careflow.storage.FileHandler;
 import careflow.util.StorageException;
 import careflow.util.VisitFinishedEvent;

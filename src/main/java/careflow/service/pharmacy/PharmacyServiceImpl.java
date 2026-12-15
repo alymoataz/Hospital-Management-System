@@ -1,5 +1,6 @@
 package careflow.service.pharmacy;
 
+import careflow.gui.PharmacyService;
 import careflow.model.billing.InvoiceItem;
 import careflow.model.pharmacy.PharmacyException;
 import careflow.model.pharmacy.PharmacyPrescription;

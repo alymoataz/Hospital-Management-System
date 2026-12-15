@@ -3,7 +3,7 @@ package careflow.service;
 import careflow.service.billing.BillingService;
 import careflow.service.billing.BillingServiceImpl;
 import careflow.service.billing.VisitInvoiceListener;
-import careflow.service.pharmacy.PharmacyService;
+import careflow.gui.PharmacyService;
 import careflow.service.pharmacy.PharmacyServiceImpl;
 
 import java.util.List;
