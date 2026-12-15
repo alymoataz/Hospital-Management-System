@@ -114,7 +114,7 @@ public class MainController {
         Label label = new Label(name + " screen is coming soon.");
         label.getStyleClass().add("empty-state");
 
-        return new StackPane(label);
+        return PharmacyBillingScreens.orPlaceholder(name, new StackPane(label));
     }
     private Parent loadUsersScreen() {
         try {
