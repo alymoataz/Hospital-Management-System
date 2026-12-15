@@ -1,19 +1,24 @@
-package careflow.model.pharmacy;
+package careflow.service.pharmacy;
 
 import careflow.model.billing.InvoiceItem;
+import careflow.model.pharmacy.Medication;
 import careflow.model.pharmacy.PharmacyException;
 import careflow.model.pharmacy.PharmacyPrescription;
 import careflow.model.pharmacy.PharmacyPrescriptionItem;
 import careflow.model.pharmacy.StockCheck;
 import careflow.service.billing.InvoiceCreator;
-import careflow.service.pharmacy.PharmacyService;
 import careflow.storage.FileHandler;
 import careflow.storage.PharmacyBillingFileStore;
 import careflow.storage.PharmacyBillingStore;
 import careflow.util.StorageException;
 
 import java.math.BigDecimal;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 // Pharmacy (Module 6): pending prescriptions, stock check, dispense (all or what is available),
 // reject, and the medication inventory. Dispensing also bills the patient through billing.
