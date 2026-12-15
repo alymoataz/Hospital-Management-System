@@ -9,7 +9,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-public class QueueService {
+import careflow.util.VisitFinishedEvent;
+import careflow.util.VisitFinishedListener;
+
+public class QueueService implements VisitFinishedListener {
 
     private ArrayList<QueueEntry> queue;
 
@@ -137,5 +140,10 @@ public class QueueService {
 
     public List<QueueEntry> getQueue() {
         return new ArrayList<>(queue);
+    }
+
+    @Override
+    public void onVisitFinished(VisitFinishedEvent event) {
+        completeVisit(event.getPatientId());
     }
 }

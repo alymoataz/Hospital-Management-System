@@ -5,6 +5,7 @@ import careflow.model.QueueEntry;
 import careflow.model.QueueStatus;
 import careflow.service.QueueService;
 import careflow.util.StorageException;
+import java.util.function.Consumer;
 
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -15,6 +16,7 @@ import javafx.scene.layout.*;
 public class QueueScreen extends BorderPane {
 
     private final QueueService service;
+    private Consumer<QueueEntry> onConsultationStarted;
     private final TableView<QueueEntry> table = new TableView<>();
 
     private final Label waitingLabel = new Label("0");
@@ -29,6 +31,11 @@ public class QueueScreen extends BorderPane {
     private final ComboBox<String> checkInDoctorBox = new ComboBox<>(
             FXCollections.observableArrayList("D-1", "D-2", "D-3"));
     private final ComboBox<Priority> priorityBox = new ComboBox<>();
+
+    public void setOnConsultationStarted(
+            Consumer<QueueEntry> callback) {
+        this.onConsultationStarted = callback;
+    }
 
     public QueueScreen(QueueService service) {
         this.service = service;
@@ -161,6 +168,10 @@ public class QueueScreen extends BorderPane {
         try {
             service.startConsultation(selected.getToken());
             refresh();
+
+            if (onConsultationStarted != null) {
+                onConsultationStarted.accept(selected);
+            }
         } catch (IllegalArgumentException | StorageException ex) {
             showError(ex.getMessage());
         }
