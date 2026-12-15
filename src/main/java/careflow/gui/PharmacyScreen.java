@@ -1,249 +1,329 @@
 package careflow.gui;
 
-import careflow.model.Medication;
-import careflow.model.Prescription;
-import careflow.model.PrescriptionItem;
+import careflow.model.billing.Money;
+import careflow.model.pharmacy.DispenseStatus;
+import careflow.model.pharmacy.Medication;
+import careflow.model.pharmacy.PharmacyPrescription;
+import careflow.model.pharmacy.StockCheck;
 import careflow.service.pharmacy.PharmacyService;
-import careflow.util.Money;
-import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
-import javafx.scene.Node;
-import javafx.scene.control.*;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputDialog;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-import java.math.BigDecimal;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.util.regex.Pattern;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.function.Supplier;
 
-// Pharmacist's screen : pending prescriptions and the inventory.
-public class PharmacyScreen extends TabPane {
+import static careflow.gui.PharmacyBillingUi.addColumn;
+import static careflow.gui.PharmacyBillingUi.button;
+import static careflow.gui.PharmacyBillingUi.card;
+import static careflow.gui.PharmacyBillingUi.dateTime;
+import static careflow.gui.PharmacyBillingUi.parseWholeNumber;
+import static careflow.gui.PharmacyBillingUi.selectWhere;
+import static careflow.gui.PharmacyBillingUi.setUp;
+import static careflow.gui.PharmacyBillingUi.showProblems;
+import static careflow.gui.PharmacyBillingUi.title;
 
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-    private static final PseudoClass LOW_STOCK = PseudoClass.getPseudoClass("low-stock");
-    private static final Pattern WHOLE_NUMBER = Pattern.compile("\\d{1,6}");
+// Pharmacy screen (Module 6), for the pharmacist.
+// Prescriptions tab: pending prescriptions, stock check, dispense all / dispense available / reject.
+// Inventory tab: medications, low stock, restock and add a new medication.
+public class PharmacyScreen extends BorderPane {
 
-    private final PharmacyService service;
-    private final TableView<Prescription> prescriptionTable = new TableView<>();
-    private final TableView<PrescriptionItem> itemTable = new TableView<>();
+    private final PharmacyService pharmacy;
+    private final Supplier<List<String>> bringInNewWork;   // brings in finished visits; returns problems
+
+    private final Label problemsLabel = new Label();
+    private final TableView<PharmacyPrescription> prescriptionTable = new TableView<>();
+    private final TableView<StockCheck> stockTable = new TableView<>();
+    private final CheckBox showHandled = new CheckBox("Show dispensed and rejected too");
+    private final Label selectedInfo = new Label();
+    private final Button dispenseButton = button("Dispense all", "btn-primary", () -> dispense(false));
+    private final Button dispenseAvailableButton = button("Dispense available", "btn-secondary", () -> dispense(true));
+    private final Button rejectButton = button("Reject...", "btn-danger", this::reject);
+
     private final TableView<Medication> inventoryTable = new TableView<>();
-    private Map<String, Integer> stockById = new HashMap<>();  // for the "In stock" numbers
+    private final Label lowStockLabel = new Label();
+    private final TextField restockQuantity = new TextField();
+    private final TextField nameField = new TextField();
+    private final TextField priceField = new TextField();
+    private final TextField stockField = new TextField();
+    private final TextField reorderField = new TextField();
 
-    public PharmacyScreen(PharmacyService service) {
-        this.service = service;
-        getStyleClass().add("pharmacy-screen");
-        setTabClosingPolicy(TabClosingPolicy.UNAVAILABLE);
-        getTabs().addAll(buildPrescriptionsTab(), buildInventoryTab());
+    public PharmacyScreen(PharmacyService pharmacy) {
+        this(pharmacy, List::of);
+    }
+
+    public PharmacyScreen(PharmacyService pharmacy, Supplier<List<String>> bringInNewWork) {
+        this.pharmacy = Objects.requireNonNull(pharmacy);
+        this.bringInNewWork = Objects.requireNonNull(bringInNewWork);
+
+        TabPane tabs = new TabPane(
+                new Tab("Prescriptions", buildPrescriptionsTab()),
+                new Tab("Inventory", buildInventoryTab()));
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        problemsLabel.getStyleClass().add("error-label");
+        problemsLabel.setWrapText(true);
+        BorderPane.setMargin(problemsLabel, new Insets(0, 0, 8, 0));
+
+        setTop(problemsLabel);
+        setCenter(tabs);
         refresh();
     }
 
-    //Tab 1: pending prescriptions
+    // Brings in new prescriptions and reloads everything. Called when the screen opens and by Refresh.
+    public void refresh() {
+        showProblems(problemsLabel, bringInNewWork.get());
+        refreshPrescriptions();
+        refreshInventory();
+    }
 
-    private Tab buildPrescriptionsTab() {
-        prescriptionTable.getColumns().addAll(List.of(
-                Columns.text("ID", Prescription::getId),
-                Columns.text("Patient", Prescription::getPatientName),
-                Columns.text("Doctor", Prescription::getDoctorName),
-                Columns.column("Date", Prescription::getCreatedAt, DATE::format),
-                Columns.column("Medications", prescription -> prescription.getItems().size(), String::valueOf)));
-        prescriptionTable.setPlaceholder(new Label("No pending prescriptions."));
+    // ---------------- Prescriptions tab ----------------
+
+    private VBox buildPrescriptionsTab() {
+        setUp(prescriptionTable, "No prescriptions are waiting. They arrive here when a doctor completes a visit.");
+        addColumn(prescriptionTable, "Prescription", PharmacyPrescription::getId);
+        addColumn(prescriptionTable, "Patient", PharmacyPrescription::getPatientId);
+        addColumn(prescriptionTable, "Doctor", PharmacyPrescription::getDoctorId);
+        addColumn(prescriptionTable, "Visit", PharmacyPrescription::getVisitId);
+        addColumn(prescriptionTable, "Received", p -> dateTime(p.getReceivedAt()));
+        addColumn(prescriptionTable, "Medicines", p -> p.getItems().size());
+        addColumn(prescriptionTable, "Status", PharmacyPrescription::getStatus);
         prescriptionTable.getSelectionModel().selectedItemProperty()
-                .addListener((observable, oldValue, selected) -> showItems(selected));
+                .addListener((observable, oldValue, selected) -> showStock(selected));
+        showHandled.setOnAction(e -> refreshPrescriptions());
 
-        itemTable.getColumns().addAll(List.of(
-                Columns.text("Medication", PrescriptionItem::getMedicationName),
-                Columns.text("Dosage", PrescriptionItem::getDosage),
-                Columns.text("Frequency", PrescriptionItem::getFrequency),
-                Columns.text("Duration", PrescriptionItem::getDuration),
-                Columns.text("Instructions", PrescriptionItem::getInstructions),
-                Columns.column("Prescribed", PrescriptionItem::getQuantity, String::valueOf),
-                Columns.column("In stock", this::stockOf, String::valueOf)));
-        itemTable.setPlaceholder(new Label("Select a prescription to see its medications."));
+        setUp(stockTable, "Select a prescription to check its stock.");
+        addColumn(stockTable, "Medicine", StockCheck::getMedicationName).setPrefWidth(200);
+        addColumn(stockTable, "Prescribed", StockCheck::getPrescribed);
+        addColumn(stockTable, "Instructions", c -> c.getItem().getInstructions()).setPrefWidth(220);
+        addColumn(stockTable, "In stock", c -> c.getMedication() == null ? "-" : c.getInStock());
+        addColumn(stockTable, "Can give", c -> pendingSelected() ? c.getCanDispense() : "-");
+        addColumn(stockTable, "Availability", c -> pendingSelected() ? c.getAvailability() : "-").setPrefWidth(130);
+        addColumn(stockTable, "Given", c -> c.getItem().getDispensedQuantity());
 
-        Button dispense = new Button("Dispense...");
-        dispense.setOnAction(event -> dispenseSelected());
-        Button reject = new Button("Reject...");
-        reject.setOnAction(event -> rejectSelected());
-        Button refresh = new Button("Refresh");
-        refresh.setOnAction(event -> refresh());
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox listHeader = new HBox(12, title("Prescriptions"), spacer, showHandled,
+                button("Refresh", "btn-secondary", this::refresh));
+        listHeader.setAlignment(Pos.CENTER_LEFT);
+        VBox listCard = card(listHeader, prescriptionTable);
+        VBox.setVgrow(prescriptionTable, Priority.ALWAYS);
 
-        return new Tab("Prescriptions", page("Pending prescriptions", prescriptionTable,
-                new Label("Medications"), itemTable, new HBox(10, dispense, reject, refresh)));
+        selectedInfo.setWrapText(true);
+        HBox actions = new HBox(8, dispenseButton, dispenseAvailableButton, rejectButton);
+        VBox stockCard = card(title("Stock check"), selectedInfo, stockTable, actions);
+        VBox.setVgrow(stockTable, Priority.ALWAYS);
+
+        VBox box = new VBox(12, listCard, stockCard);
+        VBox.setVgrow(listCard, Priority.ALWAYS);
+        VBox.setVgrow(stockCard, Priority.ALWAYS);
+        box.setPadding(new Insets(12, 0, 0, 0));
+        return box;
     }
 
-    // Asks how many units of each medication to hand over, then calls the service.
-    private void dispenseSelected() {
-        Prescription prescription = prescriptionTable.getSelectionModel().getSelectedItem();
-        if (prescription == null) {
-            Dialogs.error("Select a prescription first.");
-            return;
-        }
-        FormDialog dialog = new FormDialog("Dispense " + prescription.getId(), "Units to hand over (0 = not given)");
-        List<TextField> fields = new ArrayList<>();
-        for (PrescriptionItem item : prescription.getItems()) {
-            // Suggest what can be given now: the prescribed amount, or less if the stock is short.
-            TextField field = new TextField(String.valueOf(Math.min(item.getQuantity(), stockOf(item))));
-            field.setPrefColumnCount(5);
-            fields.add(field);
-            dialog.addRow(item.getMedicationName() + "  (prescribed " + item.getQuantity()
-                    + ", in stock " + stockOf(item) + ")", field);
-        }
-        if (!dialog.showAndConfirm()) {
-            return;
-        }
-        List<Integer> quantities = new ArrayList<>();
-        for (TextField field : fields) {
-            Optional<Integer> quantity = parseWholeNumber(field.getText());
-            if (quantity.isEmpty()) {
-                Dialogs.error("Quantities must be whole numbers (0 or more).");
-                return;
-            }
-            quantities.add(quantity.get());
-        }
-        show(service.dispense(prescription.getId(), quantities));
+    private PharmacyPrescription selectedPrescription() {
+        return prescriptionTable.getSelectionModel().getSelectedItem();
     }
 
-    private void rejectSelected() {
-        Prescription prescription = prescriptionTable.getSelectionModel().getSelectedItem();
-        if (prescription == null) {
-            Dialogs.error("Select a prescription first.");
-            return;
-        }
-        TextInputDialog dialog = new TextInputDialog();
-        dialog.setTitle("Reject " + prescription.getId());
-        dialog.setHeaderText("Rejecting cannot be undone.");  // the user confirms with OK or backs out with Cancel
-        dialog.setContentText("Reason:");
-        dialog.showAndWait().ifPresent(reason -> show(service.reject(prescription.getId(), reason)));
+    private boolean pendingSelected() {
+        PharmacyPrescription selected = selectedPrescription();
+        return selected != null && selected.isPending();
     }
 
-    //inventory
-
-    private Tab buildInventoryTab() {
-        inventoryTable.getColumns().addAll(List.of(
-                Columns.text("ID", Medication::getId),
-                Columns.text("Name", Medication::getName),
-                Columns.column("Unit price", Medication::getUnitPrice, Money::format),
-                Columns.column("Stock", Medication::getStock, String::valueOf),
-                Columns.column("Reorder level", Medication::getReorderLevel, String::valueOf),
-                Columns.text("Status", medication -> medication.isLowStock() ? "Low stock" : "OK")));
-        inventoryTable.setPlaceholder(new Label("No medications in the inventory yet."));
-        // Low-stock rows get the ":low-stock"
-        inventoryTable.setRowFactory(table -> new TableRow<>() {
-            @Override
-            protected void updateItem(Medication medication, boolean empty) {
-                super.updateItem(medication, empty);
-                pseudoClassStateChanged(LOW_STOCK, !empty && medication != null && medication.isLowStock());
-            }
-        });
-
-        Button addStock = new Button("Add stock...");
-        addStock.setOnAction(event -> addStockToSelected());
-        Button addMedication = new Button("Add medication...");
-        addMedication.setOnAction(event -> addMedication());
-
-        return new Tab("Inventory", page("Inventory", inventoryTable, new HBox(10, addStock, addMedication)));
+    private void refreshPrescriptions() {
+        PharmacyPrescription selected = selectedPrescription();
+        String selectedId = selected == null ? null : selected.getId();
+        prescriptionTable.getItems().setAll(showHandled.isSelected()
+                ? pharmacy.getAllPrescriptions()
+                : pharmacy.getPendingPrescriptions());
+        if (selectedId != null) {
+            selectWhere(prescriptionTable, p -> p.getId().equals(selectedId));
+        }
+        showStock(selectedPrescription());
     }
 
-    private void addStockToSelected() {
-        Medication medication = inventoryTable.getSelectionModel().getSelectedItem();
-        if (medication == null) {
-            Dialogs.error("Select a medication first.");
+    // "Check stock": shows, for each medicine, how much is in stock and how much can be given.
+    private void showStock(PharmacyPrescription selected) {
+        boolean pending = selected != null && selected.isPending();
+        dispenseButton.setDisable(!pending);
+        dispenseAvailableButton.setDisable(!pending);
+        rejectButton.setDisable(!pending);
+        if (selected == null) {
+            selectedInfo.setText("Select a prescription to check its stock.");
+            stockTable.getItems().clear();
             return;
         }
-        TextInputDialog dialog = new TextInputDialog();
-        dialog.setTitle("Add stock");
-        dialog.setHeaderText(medication.getName() + " - current stock " + medication.getStock());
-        dialog.setContentText("Units received:");
-        dialog.showAndWait().ifPresent(text -> {
-            Optional<Integer> quantity = parseWholeNumber(text);
-            if (quantity.isEmpty()) {
-                Dialogs.error("Enter a whole number, e.g. 50.");
+        try {
+            stockTable.getItems().setAll(pharmacy.checkStock(selected.getId()));
+            selectedInfo.setText(describe(selected));
+        } catch (IllegalStateException e) {
+            stockTable.getItems().clear();
+            selectedInfo.setText(e.getMessage());
+        }
+    }
+
+    private static String describe(PharmacyPrescription prescription) {
+        String start = "Prescription " + prescription.getId() + " for patient " + prescription.getPatientId();
+        return switch (prescription.getStatus()) {
+            case PENDING -> start + ". Check the stock below, then dispense or reject it.";
+            case REJECTED -> start + " was rejected on " + dateTime(prescription.getHandledAt())
+                    + ". Reason: " + prescription.getRejectionReason();
+            default -> start + " was " + prescription.getStatus().toString().toLowerCase(Locale.ROOT)
+                    + " on " + dateTime(prescription.getHandledAt()) + ".";
+        };
+    }
+
+    private void dispense(boolean onlyAvailable) {
+        PharmacyPrescription selected = selectedPrescription();
+        if (selected == null) {
+            Dialogs.showError("Select a prescription first.");
+            return;
+        }
+        try {
+            PharmacyPrescription result = onlyAvailable
+                    ? pharmacy.dispenseAvailable(selected.getId())
+                    : pharmacy.dispense(selected.getId());
+            if (result.getStatus() == DispenseStatus.DISPENSED) {
+                Dialogs.showSuccess("Prescription " + result.getId() + " was dispensed in full. "
+                        + "An invoice was created for patient " + result.getPatientId() + ".");
             } else {
-                show(service.addStock(medication.getId(), quantity.get()));
+                Dialogs.showSuccess("Prescription " + result.getId() + " was partially dispensed. "
+                        + "The invoice covers only what was given.");
             }
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            // PharmacyException is an IllegalStateException: show the message instead of crashing.
+            Dialogs.showError(e.getMessage());
+        }
+        refresh();
+    }
+
+    private void reject() {
+        PharmacyPrescription selected = selectedPrescription();
+        if (selected == null) {
+            Dialogs.showError("Select a prescription first.");
+            return;
+        }
+        TextInputDialog dialog = new TextInputDialog();
+        dialog.setTitle("Reject prescription");
+        dialog.setHeaderText("Why is prescription " + selected.getId() + " rejected?");
+        dialog.setContentText("Reason:");
+        dialog.showAndWait().ifPresent(reason -> {
+            try {
+                pharmacy.reject(selected.getId(), reason);
+                Dialogs.showSuccess("Prescription " + selected.getId() + " was rejected.");
+            } catch (IllegalStateException | IllegalArgumentException e) {
+                Dialogs.showError(e.getMessage());
+            }
+            refresh();
         });
+    }
+
+    // ---------------- Inventory tab ----------------
+
+    private VBox buildInventoryTab() {
+        setUp(inventoryTable, "No medications yet. Add one below.");
+        addColumn(inventoryTable, "ID", Medication::getId);
+        addColumn(inventoryTable, "Name", Medication::getName).setPrefWidth(240);
+        addColumn(inventoryTable, "Price", m -> Money.format(m.getUnitPrice()));
+        addColumn(inventoryTable, "In stock", Medication::getStock);
+        addColumn(inventoryTable, "Reorder at", Medication::getReorderLevel);
+        addColumn(inventoryTable, "Stock level", m -> m.isOutOfStock() ? "Out of stock" : m.isLowStock() ? "Low" : "OK");
+        lowStockLabel.setWrapText(true);
+
+        restockQuantity.setPromptText("Quantity");
+        restockQuantity.setPrefColumnCount(8);
+        HBox restockRow = new HBox(8, new Label("Add units to the selected medication:"), restockQuantity,
+                button("Restock selected", "btn-secondary", this::restock));
+        restockRow.setAlignment(Pos.CENTER_LEFT);
+        VBox listCard = card(title("Medications"), inventoryTable, lowStockLabel, restockRow);
+        VBox.setVgrow(inventoryTable, Priority.ALWAYS);
+
+        nameField.setPromptText("Name, e.g. Paracetamol 500mg");
+        priceField.setPromptText("Price");
+        priceField.setPrefColumnCount(7);
+        stockField.setPromptText("Stock");
+        stockField.setPrefColumnCount(6);
+        reorderField.setPromptText("Reorder level");
+        reorderField.setPrefColumnCount(8);
+        HBox addRow = new HBox(8, nameField, priceField, stockField, reorderField,
+                button("Add medication", "btn-primary", this::addMedication));
+        HBox.setHgrow(nameField, Priority.ALWAYS);
+        VBox addCard = card(title("Add a new medication"), addRow);
+
+        VBox box = new VBox(12, listCard, addCard);
+        VBox.setVgrow(listCard, Priority.ALWAYS);
+        box.setPadding(new Insets(12, 0, 0, 0));
+        return box;
+    }
+
+    private void refreshInventory() {
+        Medication selected = inventoryTable.getSelectionModel().getSelectedItem();
+        String selectedId = selected == null ? null : selected.getId();
+        inventoryTable.getItems().setAll(pharmacy.getInventory());
+        if (selectedId != null) {
+            selectWhere(inventoryTable, m -> m.getId().equals(selectedId));
+        }
+
+        List<String> lowNames = new ArrayList<>();
+        for (Medication medication : pharmacy.getLowStockMedications()) {
+            lowNames.add(medication.getName() + " (" + medication.getStock() + ")");
+        }
+        lowStockLabel.getStyleClass().removeAll("error-label", "success-label");
+        if (lowNames.isEmpty()) {
+            lowStockLabel.setText("No medication is low on stock.");
+            lowStockLabel.getStyleClass().add("success-label");
+        } else {
+            lowStockLabel.setText("Low on stock, order more: " + String.join(", ", lowNames));
+            lowStockLabel.getStyleClass().add("error-label");
+        }
+    }
+
+    private void restock() {
+        Medication selected = inventoryTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            Dialogs.showError("Select a medication in the table first.");
+            return;
+        }
+        try {
+            int quantity = parseWholeNumber("quantity", restockQuantity.getText());
+            Medication updated = pharmacy.restock(selected.getId(), quantity);
+            restockQuantity.clear();
+            Dialogs.showSuccess(updated.getName() + " now has " + updated.getStock() + " in stock.");
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            Dialogs.showError(e.getMessage());
+        }
+        refresh();   // the stock check of pending prescriptions changes too
     }
 
     private void addMedication() {
-        TextField name = new TextField();
-        TextField price = new TextField();
-        TextField stock = new TextField("0");
-        TextField reorderLevel = new TextField("10");
-        FormDialog dialog = new FormDialog("Add medication", "New medication for the inventory");
-        dialog.addRow("Name", name);
-        dialog.addRow("Unit price", price);
-        dialog.addRow("Stock", stock);
-        dialog.addRow("Reorder level", reorderLevel);
-        if (!dialog.showAndConfirm()) {
-            return;
+        try {
+            Medication added = pharmacy.addMedication(
+                    nameField.getText(),
+                    Money.parse(priceField.getText()),
+                    parseWholeNumber("stock", stockField.getText()),
+                    parseWholeNumber("reorder level", reorderField.getText()));
+            nameField.clear();
+            priceField.clear();
+            stockField.clear();
+            reorderField.clear();
+            Dialogs.showSuccess(added.getName() + " was added as " + added.getId() + ".");
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            Dialogs.showError(e.getMessage());
         }
-        Optional<BigDecimal> unitPrice = Money.parse(price.getText());
-        Optional<Integer> units = parseWholeNumber(stock.getText());
-        Optional<Integer> level = parseWholeNumber(reorderLevel.getText());
-        if (unitPrice.isEmpty() || units.isEmpty() || level.isEmpty()) {
-            Dialogs.error("Price must be an amount like 12.50; stock and reorder level must be whole numbers.");
-            return;
-        }
-        show(service.addMedication(name.getText(), unitPrice.get(), units.get(), level.get()));
-    }
-
-    // shared helpers
-
-    // Shows the result. After a success the tables are reloaded with the saved data.
-    private void show(Result<?> result) {
-        if (result.isSuccess()) {
-            Dialogs.info(result.getMessage());
-            refresh();
-        } else {
-            Dialogs.error(result.getMessage());
-        }
-    }
-
-    private void refresh() {
-        List<Medication> inventory = service.getInventory();
-        Map<String, Integer> stock = new HashMap<>();
-        for (Medication medication : inventory) {
-            stock.put(medication.getId(), medication.getStock());
-        }
-        stockById = stock;
-        inventoryTable.getItems().setAll(inventory);
-        prescriptionTable.getItems().setAll(service.getPendingPrescriptions());
-    }
-
-    private void showItems(Prescription prescription) {
-        if (prescription == null) {
-            itemTable.getItems().clear();
-        } else {
-            itemTable.getItems().setAll(prescription.getItems());
-        }
-    }
-
-    private int stockOf(PrescriptionItem item) {
-        return stockById.getOrDefault(item.getMedicationId(), 0);
-    }
-
-    // Reads a whole number typed by the user, or empty if it is not one.
-    // The format is checked first, so invalid input never causes an exception.
-    private static Optional<Integer> parseWholeNumber(String text) {
-        String value = text == null ? "" : text.trim();
-        return WHOLE_NUMBER.matcher(value).matches() ? Optional.of(Integer.parseInt(value)) : Optional.empty();
-    }
-
-    // A padded column with a title on top; tables take the free space and fill their width.
-    private static VBox page(String title, Node... children) {
-        Label heading = new Label(title);
-        heading.getStyleClass().add("screen-title");
-        VBox page = new VBox(10, heading);
-        page.getChildren().addAll(children);
-        page.setPadding(new Insets(15));
-        for (Node child : children) {
-            if (child instanceof TableView) {
-                VBox.setVgrow(child, Priority.ALWAYS);
-                Columns.fillWidth((TableView<?>) child);
-            }
-        }
-        return page;
+        refresh();
     }
 }
