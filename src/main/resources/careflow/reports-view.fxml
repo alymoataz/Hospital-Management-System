@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="12" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="careflow.gui.ReportsController">
+
+    <!-- Header -->
+    <HBox alignment="CENTER_LEFT" spacing="12">
+        <Label text="Hospital Reports" styleClass="card-title"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Refresh Reports" styleClass="btn-primary" onAction="#handleRefresh"/>
+    </HBox>
+
+    <!-- Tabs -->
+    <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
+        <tabs>
+            <!-- Financial Tab -->
+            <Tab text="Financial Report">
+                <VBox spacing="16">
+                    <padding>
+                        <Insets top="12"/>
+                    </padding>
+                    <HBox spacing="16">
+                        <VBox spacing="6" styleClass="card" HBox.hgrow="ALWAYS">
+                            <Label text="Total Collected" styleClass="card-title"/>
+                            <Label fx:id="collectedLabel" text="0.00" styleClass="card-value"/>
+                        </VBox>
+                        <VBox spacing="6" styleClass="card" HBox.hgrow="ALWAYS">
+                            <Label text="Total Outstanding" styleClass="card-title"/>
+                            <Label fx:id="outstandingLabel" text="0.00" styleClass="card-value"/>
+                        </VBox>
+                    </HBox>
+
+                    <VBox spacing="10" styleClass="card" VBox.vgrow="ALWAYS">
+                        <Label text="All Invoices" styleClass="card-title"/>
+                        <TableView fx:id="invoiceTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="invIdColumn" text="Invoice ID" prefWidth="100"/>
+                                <TableColumn fx:id="invPatientColumn" text="Patient" prefWidth="100"/>
+                                <TableColumn fx:id="invDescColumn" text="Description" prefWidth="200"/>
+                                <TableColumn fx:id="invTotalColumn" text="Total" prefWidth="90"/>
+                                <TableColumn fx:id="invPaidColumn" text="Paid" prefWidth="90"/>
+                                <TableColumn fx:id="invBalanceColumn" text="Balance" prefWidth="90"/>
+                                <TableColumn fx:id="invStatusColumn" text="Status" prefWidth="110"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+                </VBox>
+            </Tab>
+
+            <!-- Pharmacy Tab -->
+            <Tab text="Pharmacy Report">
+                <VBox spacing="16">
+                    <padding>
+                        <Insets top="12"/>
+                    </padding>
+                    <VBox spacing="10" styleClass="card" VBox.vgrow="ALWAYS">
+                        <Label text="Low Stock Medications" styleClass="card-title"/>
+                        <TableView fx:id="lowStockTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="medIdColumn" text="ID" prefWidth="90"/>
+                                <TableColumn fx:id="medNameColumn" text="Name" prefWidth="200"/>
+                                <TableColumn fx:id="medStockColumn" text="In Stock" prefWidth="90"/>
+                                <TableColumn fx:id="medReorderColumn" text="Reorder Level" prefWidth="110"/>
+                                <TableColumn fx:id="medPriceColumn" text="Unit Price" prefWidth="100"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+
+                    <VBox spacing="10" styleClass="card" VBox.vgrow="ALWAYS">
+                        <Label text="Pending Prescriptions" styleClass="card-title"/>
+                        <TableView fx:id="pendingRxTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="rxIdColumn" text="Prescription ID" prefWidth="120"/>
+                                <TableColumn fx:id="rxPatientColumn" text="Patient" prefWidth="120"/>
+                                <TableColumn fx:id="rxDoctorColumn" text="Doctor" prefWidth="120"/>
+                                <TableColumn fx:id="rxCountColumn" text="Medicines" prefWidth="100"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+                </VBox>
+            </Tab>
+        </tabs>
+    </TabPane>
+</VBox>
