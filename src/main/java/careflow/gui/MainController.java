@@ -13,6 +13,8 @@ import javafx.fxml.FXMLLoader;
 import java.io.IOException;
 import careflow.gui.QueueScreen;
 import careflow.gui.ConsultationScreen;
+import careflow.service.PharmacyBillingModule;
+import careflow.service.ReportService;
 public class MainController {
     @FXML private VBox navBox;
     @FXML private StackPane contentPane;
@@ -80,6 +82,14 @@ public class MainController {
     // placeholder for every screen. Each person replaces their own item with a real screen.
     private Parent createScreen(String name) {
 
+        if (name.equals("Overview")) {
+            return loadDashboardScreen();
+        }
+
+        if (name.equals("Reports")) {
+            return loadReportsScreen();
+        }
+
         if (name.equals("Users")) {
             return loadUsersScreen();
         }
@@ -114,7 +124,43 @@ public class MainController {
         Label label = new Label(name + " screen is coming soon.");
         label.getStyleClass().add("empty-state");
 
-        return new StackPane(label);
+        return PharmacyBillingScreens.orPlaceholder(name, new StackPane(label));
+    }
+
+    private Parent loadDashboardScreen() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/careflow/dashboard-view.fxml"));
+            Parent root = loader.load();
+            DashboardController controller = loader.getController();
+            ReportService reportService = new ReportService(
+                    app.getUserService(),
+                    app.getQueueService(),
+                    PharmacyBillingModule.pharmacy(),
+                    PharmacyBillingModule.billing()
+            );
+            controller.setServices(reportService, user);
+            return root;
+        } catch (IOException e) {
+            throw new RuntimeException("Could not load the dashboard screen", e);
+        }
+    }
+
+    private Parent loadReportsScreen() {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("/careflow/reports-view.fxml"));
+            Parent root = loader.load();
+            ReportsController controller = loader.getController();
+            ReportService reportService = new ReportService(
+                    app.getUserService(),
+                    app.getQueueService(),
+                    PharmacyBillingModule.pharmacy(),
+                    PharmacyBillingModule.billing()
+            );
+            controller.setServices(reportService);
+            return root;
+        } catch (IOException e) {
+            throw new RuntimeException("Could not load the reports screen", e);
+        }
     }
     private Parent loadUsersScreen() {
         try {

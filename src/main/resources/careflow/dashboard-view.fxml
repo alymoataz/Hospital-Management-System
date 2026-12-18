@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox spacing="20" xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="careflow.gui.DashboardController">
+
+    <!-- Header -->
+    <HBox alignment="CENTER_LEFT" spacing="12">
+        <Label fx:id="welcomeLabel" text="Welcome back" styleClass="card-title"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Refresh" styleClass="btn-secondary" onAction="#handleRefresh"/>
+    </HBox>
+
+    <!-- KPI Cards Grid -->
+    <GridPane hgap="16" vgap="16">
+        <columnConstraints>
+            <ColumnConstraints hgrow="ALWAYS" percentWidth="33.33"/>
+            <ColumnConstraints hgrow="ALWAYS" percentWidth="33.33"/>
+            <ColumnConstraints hgrow="ALWAYS" percentWidth="33.33"/>
+        </columnConstraints>
+
+        <!-- Row 0 -->
+        <VBox spacing="8" styleClass="card" GridPane.columnIndex="0" GridPane.rowIndex="0">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Region styleClass="icon-blue" prefWidth="28" prefHeight="28" minWidth="28" minHeight="28"/>
+                <Label text="Waiting in Queue" styleClass="card-title"/>
+            </HBox>
+            <Label fx:id="waitingValue" text="0" styleClass="card-value"/>
+            <Label text="Patients waiting" styleClass="card-note"/>
+        </VBox>
+
+        <VBox spacing="8" styleClass="card" GridPane.columnIndex="1" GridPane.rowIndex="0">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Region styleClass="icon-teal" prefWidth="28" prefHeight="28" minWidth="28" minHeight="28"/>
+                <Label text="In Consultation" styleClass="card-title"/>
+            </HBox>
+            <Label fx:id="activeConsultValue" text="0" styleClass="card-value"/>
+            <Label text="Active visits" styleClass="card-note"/>
+        </VBox>
+
+        <VBox spacing="8" styleClass="card" GridPane.columnIndex="2" GridPane.rowIndex="0">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Region styleClass="icon-orange" prefWidth="28" prefHeight="28" minWidth="28" minHeight="28"/>
+                <Label text="Pending Prescriptions" styleClass="card-title"/>
+            </HBox>
+            <Label fx:id="pendingRxValue" text="0" styleClass="card-value"/>
+            <Label text="Awaiting pharmacy" styleClass="card-note"/>
+        </VBox>
+
+        <!-- Row 1 -->
+        <VBox spacing="8" styleClass="card" GridPane.columnIndex="0" GridPane.rowIndex="1">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Region styleClass="icon-blue" prefWidth="28" prefHeight="28" minWidth="28" minHeight="28"/>
+                <Label text="Total Collected" styleClass="card-title"/>
+            </HBox>
+            <Label fx:id="collectedValue" text="0.00" styleClass="card-value"/>
+            <Label text="Paid invoices" styleClass="card-note"/>
+        </VBox>
+
+        <VBox spacing="8" styleClass="card" GridPane.columnIndex="1" GridPane.rowIndex="1">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Region styleClass="icon-purple" prefWidth="28" prefHeight="28" minWidth="28" minHeight="28"/>
+                <Label text="Total Outstanding" styleClass="card-title"/>
+            </HBox>
+            <Label fx:id="outstandingValue" text="0.00" styleClass="card-value"/>
+            <Label text="Unpaid balance" styleClass="card-note"/>
+        </VBox>
+
+        <VBox spacing="8" styleClass="card" GridPane.columnIndex="2" GridPane.rowIndex="1">
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Region styleClass="icon-orange" prefWidth="28" prefHeight="28" minWidth="28" minHeight="28"/>
+                <Label text="Low Stock Alerts" styleClass="card-title"/>
+            </HBox>
+            <Label fx:id="lowStockValue" text="0" styleClass="card-value"/>
+            <Label text="Items to reorder" styleClass="card-note"/>
+        </VBox>
+    </GridPane>
+
+    <!-- Bottom Tables -->
+    <HBox spacing="16" VBox.vgrow="ALWAYS">
+        <VBox spacing="10" styleClass="card" HBox.hgrow="ALWAYS">
+            <Label text="Low Stock Alerts" styleClass="card-title"/>
+            <TableView fx:id="lowStockTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="stockMedColumn" text="Medication" prefWidth="180"/>
+                    <TableColumn fx:id="stockQtyColumn" text="Stock" prefWidth="80"/>
+                    <TableColumn fx:id="stockReorderColumn" text="Reorder At" prefWidth="100"/>
+                </columns>
+            </TableView>
+        </VBox>
+
+        <VBox spacing="10" styleClass="card" HBox.hgrow="ALWAYS">
+            <Label text="Active Queue" styleClass="card-title"/>
+            <TableView fx:id="queueTable" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="queueTokenColumn" text="Token" prefWidth="90"/>
+                    <TableColumn fx:id="queuePatientColumn" text="Patient" prefWidth="120"/>
+                    <TableColumn fx:id="queueStatusColumn" text="Status" prefWidth="130"/>
+                </columns>
+            </TableView>
+        </VBox>
+    </HBox>
+</VBox>
