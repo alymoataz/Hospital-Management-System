@@ -18,6 +18,10 @@ import javafx.stage.Stage;
 import careflow.service.QueueService;
 import careflow.service.ConsultationService;
 import careflow.util.VisitNotifier;
+import careflow.service.PatientService;
+import careflow.service.DepartmentService;
+import careflow.service.DoctorService;
+import careflow.service.AppointmentService;
 
 import java.io.IOException;
 
@@ -28,6 +32,10 @@ public class CareFlowApp extends Application {
     private VisitNotifier visitNotifier;
     private QueueService queueService;
     private ConsultationService consultationService;
+    private PatientService patientService;
+    private DepartmentService departmentService;
+    private DoctorService doctorService;
+    private AppointmentService appointmentService;
     @Override
     public void start(Stage stage) {
         // create the services once; if the users file cannot be read, tell the user and stop
@@ -40,6 +48,10 @@ public class CareFlowApp extends Application {
             queueService = new QueueService();
             consultationService = new ConsultationService(visitNotifier);
             visitNotifier.addListener(queueService);
+            patientService = new PatientService();
+            departmentService = new DepartmentService();
+            doctorService = new DoctorService(departmentService);
+            appointmentService = new AppointmentService(patientService, doctorService);
         } catch (StorageException e) {
             Dialogs.showError(e.getMessage());
             return;
@@ -93,5 +105,20 @@ public class CareFlowApp extends Application {
     }
     public ConsultationService getConsultationService() {
         return consultationService;
+    }
+    public PatientService getPatientService() {
+        return patientService;
+    }
+
+    public DepartmentService getDepartmentService() {
+        return departmentService;
+    }
+
+    public DoctorService getDoctorService() {
+        return doctorService;
+    }
+
+    public AppointmentService getAppointmentService() {
+        return appointmentService;
     }
 }
