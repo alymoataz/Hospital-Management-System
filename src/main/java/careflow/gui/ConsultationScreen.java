@@ -277,10 +277,7 @@ public class ConsultationScreen extends BorderPane {
     private void onComplete() {
         if (!requireOpen()) return;
 
-        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                "Complete this visit? You cannot edit it afterwards.",
-                ButtonType.YES, ButtonType.NO);
-        if (confirm.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) {
+        if (!Dialogs.confirm("Complete this visit? You cannot edit it afterwards.")) {
             return;
         }
         try {
@@ -323,11 +320,6 @@ public class ConsultationScreen extends BorderPane {
         notesArea.clear();
     }
 
-    private void showError(String message) {
-        new Alert(Alert.AlertType.ERROR, message).showAndWait();
-    }
-
-    private void showInfo(String message) {
-        new Alert(Alert.AlertType.INFORMATION, message).showAndWait();
-    }
+    private void showError(String message) { Dialogs.showError(message); }
+    private void showInfo(String message) { Dialogs.showSuccess(message); }
 }

@@ -22,8 +22,7 @@ public class QueueService implements VisitFinishedListener {
 
     public QueueEntry checkIn(String patientId,
                               String doctorId,
-                              Priority priority,
-                              boolean hasAppointment) {
+                              Priority priority) {
 
         if (patientId == null || patientId.trim().isEmpty()) {
             throw new IllegalArgumentException("Patient ID is required.");
@@ -32,11 +31,8 @@ public class QueueService implements VisitFinishedListener {
             throw new IllegalArgumentException("Doctor ID is required.");
         }
 
-        if (!hasAppointment) {
-            throw new IllegalArgumentException(
-                    "Patient does not have an appointment."
-            );
-        }
+
+
 
         for (QueueEntry entry : queue) {
 
@@ -64,6 +60,17 @@ public class QueueService implements VisitFinishedListener {
         queue.add(entry);
         FileHandler.save("queue", queue);
         return entry;
+    }
+
+    public boolean isCheckedIn(String patientId) {
+        for (QueueEntry entry : queue) {
+            if (entry.getPatientId().equals(patientId)
+                    && entry.getStatus() != QueueStatus.COMPLETED
+                    && entry.getStatus() != QueueStatus.NO_SHOW) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public QueueEntry callNext(String doctorId) {

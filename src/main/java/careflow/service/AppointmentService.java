@@ -188,20 +188,21 @@ public class AppointmentService {
         return result;
     }
 
-    // Slots a new booking could use: on the doctor's grid, not taken, not in the past
-    public synchronized List<LocalTime> getFreeSlots(String doctorId, LocalDate date) {
-        List<LocalTime> free = new ArrayList<>();
-        Optional<Doctor> doctor = doctors.findById(doctorId);
-        if (doctor.isEmpty() || !doctor.get().isActive() || date == null) {
-            return free;
-        }
-        LocalDateTime now = LocalDateTime.now(clock);
-        for (LocalTime t : doctor.get().getWorkingSchedule().generateSlots(date)) {
-            if (!slotTaken(doctorId, date, t, null) && !LocalDateTime.of(date, t).isBefore(now)) {
-                free.add(t);
+    // Find a booked appointment that is eligible for today's check-in.
+    public synchronized Optional<Appointment> findCheckInAppointment(
+            String patientId, String doctorId, LocalDate date) {
+
+        for (Appointment appointment : appointments) {
+            if (appointment.getPatientId().equals(patientId)
+                    && appointment.getDoctorId().equals(doctorId)
+                    && appointment.getDate().equals(date)
+                    && appointment.getStatus() == AppointmentStatus.BOOKED) {
+
+                return Optional.of(appointment);
             }
         }
-        return free;
+
+        return Optional.empty();
     }
 
     // ---------- helpers ----------
@@ -228,7 +229,19 @@ public class AppointmentService {
         }
         return List.of();
     }
-
+    public synchronized List<LocalTime> getFreeSlots(String doctorId, LocalDate date) {
+        List<LocalTime> free = new ArrayList<>();
+        Optional<Doctor> doctor = doctors.findById(doctorId);
+        if (doctor.isEmpty() || date == null) {
+            return free;
+        }
+        for (LocalTime slot : doctor.get().getWorkingSchedule().generateSlots(date)) {
+            if (!slotTaken(doctorId, date, slot, null)) {
+                free.add(slot);
+            }
+        }
+        return free;
+    }
     private boolean slotTaken(String doctorId, LocalDate date, LocalTime time, String excludeId) {
         for (Appointment a : appointments) {
             if (a.holdsSlot()

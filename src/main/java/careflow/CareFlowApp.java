@@ -52,6 +52,12 @@ public class CareFlowApp extends Application {
             departmentService = new DepartmentService();
             doctorService = new DoctorService(departmentService);
             appointmentService = new AppointmentService(patientService, doctorService);
+            visitNotifier.addListener(event ->
+                    appointmentService.getByPatient(event.getPatientId()).stream()
+                            .filter(a -> a.getDoctorId().equals(event.getDoctorId())
+                                    && a.getStatus() == careflow.model.AppointmentStatus.IN_PROGRESS)
+                            .findFirst()
+                            .ifPresent(a -> appointmentService.complete(a.getId())));
         } catch (StorageException e) {
             Dialogs.showError(e.getMessage());
             return;

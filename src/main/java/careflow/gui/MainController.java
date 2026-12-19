@@ -4,6 +4,7 @@ import careflow.CareFlowApp;
 import careflow.model.Role;
 import careflow.model.User;
 import javafx.fxml.FXML;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -11,10 +12,9 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.fxml.FXMLLoader;
 import java.io.IOException;
-import careflow.gui.QueueScreen;
-import careflow.gui.ConsultationScreen;
 import careflow.service.PharmacyBillingModule;
 import careflow.service.ReportService;
+
 public class MainController {
     @FXML private VBox navBox;
     @FXML private StackPane contentPane;
@@ -25,6 +25,7 @@ public class MainController {
     private User user;
     private CareFlowApp app;
     private Button activeButton;
+    private ConsultationScreen consultationScreen;
 
     // called by CareFlowApp right after the FXML is loaded
     public void setUser(User user, CareFlowApp app) {
@@ -79,6 +80,27 @@ public class MainController {
         contentPane.getChildren().add(createScreen(name));
     }
 
+    // one shared Consultation screen, so an open visit survives switching tabs
+    private ConsultationScreen consultation() {
+        if (consultationScreen == null) {
+            consultationScreen = new ConsultationScreen(app.getConsultationService());
+        }
+        return consultationScreen;
+    }
+
+    // clicks the sidebar button with this name (highlights it and shows the screen)
+    private void openScreen(String name) {
+        for (Node node : navBox.getChildren()) {
+            if (node instanceof Button b && b.getText().equals(name)) {
+                b.fire();
+                return;
+            }
+        }
+        // this role has no such menu item: show the screen directly
+        pageTitleLabel.setText(name);
+        contentPane.getChildren().setAll(consultation());
+    }
+
     // placeholder for every screen. Each person replaces their own item with a real screen.
     private Parent createScreen(String name) {
 
@@ -96,31 +118,25 @@ public class MainController {
 
         if (name.equals("Patient Queue")) {
 
-            QueueScreen queueScreen =
-                    new QueueScreen(app.getQueueService());
+            QueueScreen queueScreen = new QueueScreen(
+                    app.getQueueService(),
+                    app.getAppointmentService(),
+                    app.getPatientService(),
+                    app.getDoctorService()
+            );
 
             queueScreen.setOnConsultationStarted(entry -> {
-
-                ConsultationScreen consultationScreen =
-                        new ConsultationScreen(app.getConsultationService());
-
-                consultationScreen.open(
-                        entry.getPatientId(),
-                        entry.getDoctorId()
-                );
-
-                pageTitleLabel.setText("Consultations");
-
-                contentPane.getChildren().setAll(consultationScreen);
+                consultation().open(entry.getPatientId(), entry.getDoctorId());
+                openScreen("Consultations");
             });
 
             return queueScreen;
         }
 
         if (name.equals("Consultations")) {
-            return new ConsultationScreen(app.getConsultationService());
+            return consultation();
         }
-        
+
         if (name.equals("Patients")) {
             return new PatientScreen(app.getPatientService());
         }
@@ -175,6 +191,7 @@ public class MainController {
             throw new RuntimeException("Could not load the reports screen", e);
         }
     }
+
     private Parent loadUsersScreen() {
         try {
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/careflow/users-view.fxml"));
@@ -186,6 +203,7 @@ public class MainController {
             throw new RuntimeException("Could not load the users screen", e);
         }
     }
+
     @FXML
     private void handleLogout() {
         app.logout();
