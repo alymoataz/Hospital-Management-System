@@ -120,6 +120,19 @@ public class MainController {
         if (name.equals("Consultations")) {
             return new ConsultationScreen(app.getConsultationService());
         }
+        
+        if (name.equals("Patients")) {
+            return new PatientScreen(app.getPatientService());
+        }
+
+        if (name.equals("Doctors")) {
+            return new DoctorDepartmentScreen(app.getDepartmentService(), app.getDoctorService());
+        }
+
+        if (name.equals("Appointments")) {
+            return new AppointmentScreen(app.getAppointmentService(),
+                    app.getPatientService(), app.getDoctorService());
+        }
 
         Label label = new Label(name + " screen is coming soon.");
         label.getStyleClass().add("empty-state");
