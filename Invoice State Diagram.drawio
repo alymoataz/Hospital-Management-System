@@ -1,0 +1,49 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Invoice State Diagram" id="InvoiceStateDiagram">
+    <mxGraphModel dx="1354" dy="520" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="c1" parent="1" style="ellipse;html=1;fillColor=#000000;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=13;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="70" y="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=13;" value="Unpaid" vertex="1">
+          <mxGeometry height="50" width="170" x="20" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=13;" value="Partially Paid" vertex="1">
+          <mxGeometry height="50" width="170" x="330" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=30;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=13;" value="Paid" vertex="1">
+          <mxGeometry height="50" width="170" x="640" y="170" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" parent="1" style="ellipse;html=1;shape=doubleEllipse;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=13;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="710" y="330" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" edge="1" parent="1" source="c1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="c2" value="createInvoice()">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" edge="1" parent="1" source="c2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="c3" value="pay(amount) [amount &lt; balance]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" edge="1" parent="1" source="c3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="c4" value="pay(amount) [amount = balance]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c9" edge="1" parent="1" source="c2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=0;" target="c4" value="pay(amount) [amount = balance]">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c10" edge="1" parent="1" source="c2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.75;entryX=0.25;entryY=1;" target="c2" value="applyDiscount() / addItem()">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c11" edge="1" parent="1" source="c3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0;entryY=0.75;" target="c3" value="pay(amount) [amount &lt; balance] / addItem()">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" edge="1" parent="1" source="c4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;endSize=10;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;labelBackgroundColor=#FFFFFF;" target="c5" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" parent="1" style="shape=note;whiteSpace=wrap;html=1;size=14;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontFamily=Arial;fontSize=11;" value="Paid invoice: pay(), applyDiscount() and addItem() are refused (Result.fail)" vertex="1">
+          <mxGeometry height="70" width="200" x="840" y="160" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
