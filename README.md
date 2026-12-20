@@ -42,11 +42,10 @@
 
 ## 1. System Description
 
-**CareFlow** is a desktop **Smart Hospital Management System** built with **Java 21**, **JavaFX 21**, and **Maven**. It simulates the complete daily outpatient operations of a modern hospital through a unified, role-based graphical user interface. Hospital staff sign in with their role credentials and manage patients, doctors, departments, weekly schedules, appointments, prioritized waiting queues, medical consultations, prescriptions, pharmacy inventory, billing, and operational reports.
+**CareFlow** is a desktop **Smart Hospital Management System** built with **Java 21**, **JavaFX 21.0.1**, and **Maven**. It simulates daily outpatient hospital operations through a unified, role-based graphical user interface. Staff sign in with role credentials to manage patients, doctors, departments, weekly schedules, appointments, prioritized waiting queues, medical consultations, prescriptions, pharmacy inventory, billing, and operational reports.
 
-The project is engineered around clean layered architecture and maintainability rather than simple button-driven scripting:
 - **Presentation Layer (`careflow.gui` & `resources/careflow`):** JavaFX FXML views, programmatic screens, controllers, dialogs, and a centralized stylesheet (`theme.css`).
-- **Business Logic Layer (`careflow.service`):** Services, role-based protection proxy, appointment and invoice state machines, and cross-module handoffs.
+- **Business Logic Layer (`careflow.service`):** Core services, role-based protection proxy, reporting facade, appointment and invoice state machines, and cross-module handoffs.
 - **Domain Model Layer (`careflow.model`):** Encapsulated entities, enums, validated builders, and exact currency handling (`BigDecimal` via `Money`).
 - **Data Persistence Layer (`careflow.storage`):** Automatic Java binary serialization (`.ser`) with atomic rollback on save failure and clean recovery on read errors.
 - **Cross-Cutting Utilities (`careflow.util`):** Custom domain exceptions and the event-driven observer mechanism (`VisitNotifier`, `VisitFinishedEvent`, `VisitFinishedListener`).
@@ -55,7 +54,7 @@ The project is engineered around clean layered architecture and maintainability 
 
 ## 2. System Users & Role-Based Access Control (RBAC)
 
-CareFlow enforces strict role-based navigation and authorization. Upon login, `MainController` builds the sidebar dynamically so each staff member sees only the modules relevant to their role. In addition, privileged user-management operations are enforced in the service layer via `UserServiceProxy`.
+CareFlow enforces role-based navigation and authorization. Upon login, `MainController` builds the sidebar dynamically so each staff member sees only the modules allowed for their role. Privileged user-management operations are also enforced in the service layer via `UserServiceProxy`.
 
 | Role | Accessible Screens | Responsibilities |
 | :--- | :--- | :--- |
@@ -72,93 +71,82 @@ CareFlow enforces strict role-based navigation and authorization. Upon login, `M
 ### 3.1 Authentication & User Management
 - **Screens:** `login-view.fxml` (`LoginController`), `users-view.fxml` (`UsersController`)
 - **Services:** `AuthService`, `UserService`, `UserServiceImpl`, `UserServiceProxy`
-- Staff authenticate using a username and password. Blank credentials or deactivated accounts are rejected immediately with clear inline error messages.
-- Admins can add new staff users (roles: `RECEPTIONIST`, `DOCTOR`, `PHARMACIST`, `ACCOUNTANT`), reset passwords, deactivate accounts, and reactivate accounts.
-- `CareFlowApp` passes only the `UserServiceProxy` to UI controllers so non-admin users cannot bypass the UI to invoke privileged user-management methods.
+- Blank credentials or deactivated accounts are rejected immediately with inline error messages.
+- Admins can add staff users (`RECEPTIONIST`, `DOCTOR`, `PHARMACIST`, `ACCOUNTANT`), reset passwords, deactivate accounts, and reactivate accounts.
+- `CareFlowApp` passes only the `UserServiceProxy` to UI controllers so non-admin users cannot bypass the UI to call privileged methods.
 
 ### 3.2 Patient Directory
 - **Screen:** `PatientScreen`
 - **Service & Model:** `PatientService`, `Patient` (using `Patient.Builder`)
-- Displays all registered patients with ID, name, phone number, calculated age (using `Period.between`), and active/inactive status.
-- Supports real-time search/filtering by patient ID, name, or phone number.
-- Supports registering new patients, editing existing records, and soft-deactivating/reactivating patients. Patients are never permanently deleted, ensuring historical appointments, consultations, and invoices remain intact.
+- Displays patients with ID, name, phone number, calculated age (`Period.between`), and active/inactive status.
+- Supports real-time search/filtering by ID, name, or phone number, registering new patients, editing records, and soft-deactivating/reactivating patients (never permanently deleted).
 
 ### 3.3 Doctors & Departments
-- **Screens:** `DoctorDepartmentScreen` (tabbed container), `DoctorPane`, `DepartmentPane`
+- **Screens:** `DoctorDepartmentScreen`, `DoctorPane`, `DepartmentPane`
 - **Services & Models:** `DoctorService`, `DepartmentService`, `Doctor`, `Department`, `WorkingSchedule`
-- **Departments tab:** Add, rename, deactivate, and reactivate departments. On first run, 7 sample departments are seeded automatically: *Cardiology, Pediatrics, Dermatology, Neurology, Orthopedics, General Medicine, and Dentistry*.
-- **Doctors tab:** Add, edit, and deactivate/reactivate doctors with their name, specialty, assigned department, consultation fee (in EGP), working days (`DayOfWeek`), start/end times (`06:00`–`23:30`), and slot duration (`10, 15, 20, 30, 45, or 60` minutes).
-- `WorkingSchedule.generateSlots(LocalDate)` dynamically computes valid appointment start times for any date, and `isWorkingTime(LocalDate, LocalTime)` prevents out-of-hours bookings.
-- Switching between the Doctors and Departments tabs automatically refreshes both views so renames and deactivations stay synchronized.
+- **Departments tab:** Add, rename, deactivate, and reactivate departments. On first run, 7 sample departments are seeded automatically.
+- **Doctors tab:** Add, edit, and deactivate/reactivate doctors with name, specialty, department, consultation fee (EGP), working days (`DayOfWeek`), start/end times (`06:00`–`23:30`), and slot duration (`10, 15, 20, 30, 45, or 60` minutes).
+- `WorkingSchedule.generateSlots(LocalDate)` computes valid appointment start times, and switching between tabs automatically refreshes both views.
 
 ### 3.4 Appointment Scheduling
 - **Screen:** `AppointmentScreen`
-- **Service & Model:** `AppointmentService`, `Appointment`, `AppointmentStatus`, `AppointmentState` (and subclasses)
-- Displays a doctor's day as a slot table showing every generated time slot, the assigned patient (if booked), and the slot status (`Free` or the appointment's current status).
-- Supports booking free slots, rescheduling booked appointments (automatically excluding the appointment's own slot so it cannot clash with itself), cancelling appointments (which immediately frees the slot), and marking no-shows.
-- Prevents booking for inactive patients/doctors, booking in the past, booking outside working hours, or double-booking occupied slots.
+- **Service & Model:** `AppointmentService`, `Appointment`, `AppointmentStatus`, `AppointmentState`
+- Displays a doctor's day as a slot table showing each generated time slot, assigned patient (if booked), and status (`Free` or current appointment status).
+- Supports booking free slots, rescheduling, cancelling (immediately frees the slot), and marking no-shows. Prevents past bookings, out-of-hours bookings, inactive patient/doctor bookings, and double-booking.
 
 ### 3.5 Patient Check-In & Live Queue
 - **Screen:** `QueueScreen`
 - **Service & Model:** `QueueService`, `QueueEntry`, `QueueStatus`, `Priority`
-- Displays live summary cards for **Waiting**, **Called**, and **In Consultation** counts alongside the full queue table (Token, Patient, Doctor, Priority, Status).
-- **Check-In:** Verifies the patient has a `BOOKED` appointment with the selected doctor for today (`LocalDate.now()`) and is not already checked in, then transitions the appointment to `CHECKED_IN` and issues a queue token with priority (`HIGH`, `NORMAL`, or `LOW`).
-- **Actions:** Doctors/receptionists can **Call Next**, **Start Consultation** (which automatically opens the `ConsultationScreen` for that patient and transitions the appointment to `IN_PROGRESS`), or mark a patient as **No Show**.
+- Shows live summary cards for **Waiting**, **Called**, and **In Consultation** alongside the full queue table.
+- **Check-In:** Verifies a `BOOKED` appointment for that patient and doctor today (`LocalDate.now()`), prevents duplicate check-ins, transitions the appointment to `CHECKED_IN`, and issues a prioritized queue token (`HIGH`, `NORMAL`, `LOW`).
+- **Actions:** **Call Next**, **Start Consultation** (opens `ConsultationScreen` and transitions the appointment to `IN_PROGRESS`), and **No Show**.
 
 ### 3.6 Medical Consultations & Prescriptions
 - **Screen:** `ConsultationScreen`
 - **Service & Model:** `ConsultationService`, `Consultation`, `VitalSigns`, `Prescription`, `PrescriptionItem`
-- `MainController` keeps a single shared `ConsultationScreen` instance so an active consultation survives switching tabs.
-- Organized into five tabs: **Symptoms**, **Vitals** (temperature, heart rate, blood pressure, weight), **Diagnosis**, **Notes**, and **Prescription** (medication, dosage, frequency, duration, instructions, quantity).
-- Clicking **Complete Visit** locks the consultation against further edits, saves the finished state, and fires a `VisitFinishedEvent` through `VisitNotifier`.
+- `MainController` retains a single shared `ConsultationScreen` instance so an active consultation survives tab switches.
+- Five tabs: **Symptoms**, **Vitals** (temperature, heart rate, blood pressure, weight), **Diagnosis**, **Notes**, and **Prescription**.
+- **Complete Visit** locks the consultation against further edits and publishes a `VisitFinishedEvent` via `VisitNotifier`.
 
 ### 3.7 Pharmacy & Inventory Management
 - **Screen:** `PharmacyScreen` (Prescriptions & Inventory tabs)
 - **Service & Model:** `PharmacyService`, `PharmacyServiceImpl`, `Medication`, `PharmacyPrescription`, `PharmacyPrescriptionItem`, `StockCheck`, `DispenseStatus`
-- **Prescriptions tab:** Lists pending prescriptions received from completed visits (with a toggle to view dispensed/rejected history). Selecting a prescription runs a live **Stock Check** classifying each medicine as `AVAILABLE`, `NOT_ENOUGH`, `OUT_OF_STOCK`, or `NOT_IN_INVENTORY`.
-- **Dispensing options:**
-  - *Dispense all:* Deducts stock and marks the prescription `DISPENSED` only if every medicine has sufficient stock.
-  - *Dispense available:* Gives whatever quantity is currently in stock and marks the prescription `PARTIALLY_DISPENSED`.
-  - *Reject:* Records a rejection reason and marks the prescription `REJECTED`.
-- **Inventory tab:** Displays all medications with ID, name, unit price, current stock, reorder level, and stock level indicator (`OK`, `Low`, `Out of stock`). Supports restocking existing medications, adding new medications, and highlighting low-stock warnings.
+- **Prescriptions tab:** Lists pending prescriptions (with a toggle for dispensed/rejected history) and runs live stock checks (`AVAILABLE`, `NOT_ENOUGH`, `OUT_OF_STOCK`, `NOT_IN_INVENTORY`). Supports **Dispense all**, **Dispense available** (partial), and **Reject** with a reason.
+- **Inventory tab:** Lists all medications with ID, name, unit price, stock, reorder level, and stock indicator (`OK`, `Low`, `Out of stock`). Supports restocking and adding new medications.
 
 ### 3.8 Billing, Invoices & Payments
 - **Screen:** `BillingScreen`
-- **Service & Model:** `BillingService`, `BillingServiceImpl`, `InvoiceCreator`, `VisitInvoiceListener`, `Invoice`, `InvoiceItem`, `Payment`, `Money`, `InvoiceStatus`, `InvoiceState` (and subclasses)
-- Displays all invoices (or filtered by a specific patient ID) with Invoice ID, Patient, Description, Date, Total, Paid, Balance, and Status, plus aggregate totals for **collected** and **still owed**.
-- Selecting an invoice displays its line items and payment history.
-- **Supported actions:** Record a custom partial/full payment, click **Pay full balance**, apply a discount (allowed only on `UNPAID` invoices before the first payment), or add extra charges (e.g., lab tests).
-- Uses `BigDecimal` with scale 2 and `RoundingMode.HALF_UP` via `Money` to eliminate floating-point rounding errors.
+- **Service & Model:** `BillingService`, `BillingServiceImpl`, `InvoiceCreator`, `VisitInvoiceListener`, `Invoice`, `InvoiceItem`, `Payment`, `Money`, `InvoiceStatus`, `InvoiceState`
+- Displays all invoices (or filtered by patient ID) with line items, payment history, and aggregate **collected** vs. **still owed** totals.
+- Supports partial/full payments, **Pay full balance**, discounts (only on `UNPAID` invoices before the first payment), and extra charges.
+- Uses `BigDecimal` rounded to 2 decimal places (`RoundingMode.HALF_UP`) via `Money`.
 
 ### 3.9 Dashboard & Reports
 - **Screens:** `dashboard-view.fxml` (`DashboardController`), `reports-view.fxml` (`ReportsController`)
 - **Service:** `ReportService`
-- **Dashboard (`Overview`):** Syncs modules and displays live KPI cards (waiting patients, active consultations, pending prescriptions, collected revenue, outstanding balances, low-stock count) plus tables for low-stock medications and the active queue.
+- Acts as a **Facade** hiding cross-module coordination (`syncModules()` and aggregated KPI/table queries) from `DashboardController` and `ReportsController`.
+- **Dashboard (`Overview`):** Calls `reportService.syncModules()` and renders live KPI cards (waiting patients, active consultations, pending prescriptions, collected revenue, outstanding balances, low-stock count) plus low-stock and active queue tables.
 - **Reports:** Displays collected vs. outstanding revenue totals alongside detailed tables for all invoices, low-stock medications, and pending prescriptions.
 
 ---
 
 ## 4. End-to-End Outpatient Workflow
 
-1. **System Setup:** On first launch, the default Admin account is created and 7 departments are seeded. The Admin adds staff accounts and configures doctors with their specialties, fees, and working schedules.
-2. **Registration & Booking:** A Receptionist registers a patient (`Patient.Builder`) and books an available slot matching a doctor's `WorkingSchedule` (`BOOKED`).
-3. **Arrival & Check-In:** On the appointment date, the Receptionist checks the patient in. The appointment transitions `BOOKED` → `CHECKED_IN` and a queue entry is created with a token and priority.
-4. **Consultation:** The Doctor calls the next patient and starts the consultation (`CHECKED_IN` → `IN_PROGRESS`), opening `ConsultationScreen`. The Doctor records symptoms, vitals, diagnosis, notes, and any prescription items, then clicks **Complete Visit**.
-5. **Automated Handoff (`VisitNotifier`):** Finishing the consultation publishes a `VisitFinishedEvent` to all registered listeners:
-   - `QueueService` updates the queue entry to `COMPLETED`.
-   - `AppointmentService` transitions the appointment from `IN_PROGRESS` → `COMPLETED`.
-   - Pharmacy receives pending prescriptions for fulfillment.
-   - Billing (`VisitInvoiceListener`) creates an `UNPAID` visit invoice.
-6. **Pharmacy Fulfillment:** The Pharmacist checks stock and either dispenses in full, dispenses available quantities, or rejects the prescription. Dispensed items automatically generate a pharmacy invoice.
-7. **Payment Collection:** The Accountant views the patient's invoices, optionally applies a discount (while `UNPAID`) or adds extra charges, and records full or partial payments until the invoice reaches `PAID`.
+1. **Setup:** On first run, the default `ADMIN` account is created and 7 departments are seeded. Admin adds staff accounts and configures doctors.
+2. **Registration & Booking:** Receptionist registers a patient (`Patient.Builder`) and books a slot (`BOOKED`).
+3. **Check-In:** On the appointment date, Receptionist checks the patient in (`BOOKED` → `CHECKED_IN`) and creates a prioritized queue entry.
+4. **Consultation:** Doctor calls the next patient and starts the consultation (`CHECKED_IN` → `IN_PROGRESS`), records clinical data and prescriptions, and clicks **Complete Visit**.
+5. **Event Notification & Handoff:**
+   - `VisitNotifier` directly notifies `QueueService` (`COMPLETED`) and `AppointmentService` (`IN_PROGRESS` → `COMPLETED`).
+   - Finished visits are imported into Pharmacy and Billing via `PharmacyBillingModule.importFinishedVisits()` when opening or refreshing **Pharmacy**, **Billing**, **Overview**, or **Reports** (`ReportService.syncModules()`).
+6. **Pharmacy Fulfillment:** Pharmacist checks stock and dispenses in full, dispenses available quantities, or rejects. Dispensed items automatically generate a pharmacy invoice.
+7. **Payment Collection:** Accountant views invoices, optionally applies a discount (`UNPAID` only) or adds extra charges, and records payments until the invoice reaches `PAID`.
 
 ---
 
 ## 5. State Machines & Lifecycles
 
-### 5.1 Appointment Lifecycle
-
-Implemented with the **State Pattern** via `AppointmentState`:
+### 5.1 Appointment Lifecycle (`AppointmentState`)
 
 | Current State | Allowed Actions & Next State |
 | :--- | :--- |
@@ -169,9 +157,7 @@ Implemented with the **State Pattern** via `AppointmentState`:
 | **CANCELLED** | *(Final state — frees the slot; all further transitions refused)* |
 | **NO_SHOW** | *(Final state — all further transitions refused)* |
 
-### 5.2 Invoice Lifecycle
-
-Implemented with the **State Pattern** via `InvoiceState`:
+### 5.2 Invoice Lifecycle (`InvoiceState`)
 
 | Current State | Allowed Actions & Transitions |
 | :--- | :--- |
@@ -181,7 +167,7 @@ Implemented with the **State Pattern** via `InvoiceState`:
 
 ### 5.3 Queue & Prescription Lifecycles
 - **Queue (`QueueStatus`):** `WAITING` → `CALLED` → `IN_CONSULTATION` → `COMPLETED` (or `NO_SHOW`).
-- **Prescription (`DispenseStatus`):** `PENDING` → `DISPENSED` | `PARTIALLY_DISPENSED` | `REJECTED`. Once handled, a prescription cannot be dispensed or rejected again.
+- **Prescription (`DispenseStatus`):** `PENDING` → `DISPENSED` | `PARTIALLY_DISPENSED` | `REJECTED`.
 
 ---
 
@@ -201,58 +187,10 @@ alymoataz-hospital-management-system/
     │   ├── CareFlowApp.java                      # Service wiring, listener registration, Scene setup
     │   ├── Controller.java                       # Default template controller
     │   ├── gui/                                  # Presentation layer (JavaFX screens & controllers)
-    │   │   ├── LoginController.java              # Login screen logic
-    │   │   ├── MainController.java               # Role-based sidebar & screen switching
-    │   │   ├── DashboardController.java          # Live KPI overview dashboard
-    │   │   ├── ReportsController.java            # Financial & inventory reports
-    │   │   ├── UsersController.java              # Admin user management
-    │   │   ├── PatientScreen.java                # Patient directory & add/edit dialog
-    │   │   ├── DoctorDepartmentScreen.java       # Tabbed host for doctors & departments
-    │   │   ├── DoctorPane.java                   # Doctor CRUD & working schedule form
-    │   │   ├── DepartmentPane.java               # Department CRUD
-    │   │   ├── AppointmentScreen.java            # Daily slot view & booking/rescheduling
-    │   │   ├── QueueScreen.java                  # Check-in, tokens, Call Next, No Show
-    │   │   ├── ConsultationScreen.java           # Symptoms, vitals, diagnosis, notes, Rx
-    │   │   ├── PharmacyScreen.java               # Prescriptions stock check, dispense & inventory
-    │   │   ├── BillingScreen.java                # Invoices, line items, payments, discounts
-    │   │   ├── PharmacyBillingScreens.java       # Safe loader with error fallback
-    │   │   ├── PharmacyBillingUi.java            # Shared table/card/button UI helpers
-    │   │   ├── ScreenHelper.java                 # Shared error & label helpers
-    │   │   └── Dialogs.java                      # Standard error, success & confirm alerts
-    │   ├── model/                                # Domain entities & enums
-    │   │   ├── Identifiable.java                 # Serializable contract (getId/setId)
-    │   │   ├── User.java, Role.java
-    │   │   ├── Patient.java                      # Uses Patient.Builder
-    │   │   ├── Department.java, Doctor.java, WorkingSchedule.java
-    │   │   ├── Appointment.java, AppointmentStatus.java
-    │   │   ├── QueueEntry.java, QueueStatus.java, Priority.java
-    │   │   ├── Consultation.java, VitalSigns.java, Prescription.java, PrescriptionItem.java
-    │   │   ├── billing/                          # BillingException, Invoice, InvoiceItem, InvoiceState,
-    │   │   │                                     # InvoiceStatus, Money, OpenInvoiceState, PaidState,
-    │   │   │                                     # PartiallyPaidState, Payment, UnpaidState
-    │   │   └── pharmacy/                         # DispenseStatus, Medication, PharmacyException,
-    │   │                                         # PharmacyPrescription, PharmacyPrescriptionItem, StockCheck
-    │   ├── service/                              # Business logic & state classes
-    │   │   ├── AuthService.java
-    │   │   ├── UserService.java, UserServiceImpl.java, UserServiceProxy.java
-    │   │   ├── PatientService.java, DepartmentService.java, DoctorService.java
-    │   │   ├── AppointmentService.java, AppointmentState.java
-    │   │   ├── BookedState.java, CheckedInState.java, InProgressState.java,
-    │   │   │   CompletedState.java, CancelledState.java, NoShowState.java
-    │   │   ├── QueueService.java, ConsultationService.java, ReportService.java
-    │   │   ├── PharmacyBillingModule.java, PharmacyBillingHandoff.java
-    │   │   ├── billing/                          # BillingService, BillingServiceImpl, InvoiceCreator, VisitInvoiceListener
-    │   │   └── pharmacy/                         # PharmacyService, PharmacyServiceImpl
-    │   ├── storage/                              # File persistence layer
-    │   │   ├── FileHandler.java                  # Generic .ser load/save & nextId() generator
-    │   │   ├── PharmacyBillingStore.java         # Persistence interface for pharmacy & billing
-    │   │   └── PharmacyBillingFileStore.java     # Concrete .ser store implementation
-    │   └── util/                                 # Cross-cutting exceptions & observer events
-    │       ├── StorageException.java
-    │       ├── UnauthorizedException.java
-    │       ├── VisitFinishedEvent.java
-    │       ├── VisitFinishedListener.java
-    │       └── VisitNotifier.java
+    │   ├── model/                                # Domain entities, enums, billing & pharmacy models
+    │   ├── service/                              # Business logic, state classes, facade, billing & pharmacy services
+    │   ├── storage/                              # File persistence (FileHandler, PharmacyBillingFileStore)
+    │   └── util/                                 # Exceptions & VisitNotifier observer classes
     └── resources/careflow/
         ├── login-view.fxml
         ├── main-view.fxml
@@ -266,20 +204,20 @@ alymoataz-hospital-management-system/
 
 ## 7. Object-Oriented Programming (OOP) Principles
 
-- **Encapsulation:** All entity fields are `private` and exposed only through getters and validated setters or domain methods (e.g., `Patient.setPhoneNumber(...)`, `Doctor.setConsultationFee(...)`, `Medication.removeStock(...)`, `Invoice.pay(...)`).
-- **Abstraction:** Core contracts are defined via interfaces and abstract classes (`Identifiable`, `UserService`, `BillingService`, `PharmacyService`, `AppointmentState`, `InvoiceState`, `OpenInvoiceState`, `VisitFinishedListener`, `PharmacyBillingStore`).
-- **Inheritance:** State subclasses inherit default refusal behavior from `AppointmentState` (`CancelledState`, `CompletedState`, `NoShowState`), and `UnpaidState` / `PartiallyPaidState` inherit shared payment and charge logic from `OpenInvoiceState`.
-- **Polymorphism:** `AppointmentService` invokes `checkIn()`, `start()`, `complete()`, `cancel()`, and `markNoShow()` on the active `AppointmentState` object, and `Invoice` delegates `pay()`, `applyDiscount()`, and `addItem()` to `status.state()`.
+- **Encapsulation:** Entity fields are `private`, exposed through getters and validated setters/domain methods.
+- **Abstraction:** Contracts are defined via interfaces and abstract classes (`Identifiable`, `UserService`, `BillingService`, `PharmacyService`, `AppointmentState`, `InvoiceState`, `OpenInvoiceState`, `VisitFinishedListener`, `PharmacyBillingStore`).
+- **Inheritance:** State subclasses inherit shared default behavior from `AppointmentState` and `OpenInvoiceState`.
+- **Polymorphism:** `AppointmentService` and `Invoice` delegate transitions dynamically to the active state object without status `switch` chains.
 
 ---
 
 ## 8. SOLID Principles in Code
 
-- **Single Responsibility Principle (SRP):** UI screens only handle interaction and rendering; services own business rules and validation orchestration; models enforce field invariants and state transitions; `FileHandler` and `PharmacyBillingFileStore` handle disk I/O.
-- **Open/Closed Principle (OCP):** Adding a new `AppointmentStatus` or `InvoiceStatus` only requires adding a new `AppointmentState` / `InvoiceState` subclass without modifying existing state classes or writing large switch/if-else chains inside `Invoice` or `AppointmentService`.
-- **Liskov Substitution Principle (LSP):** `UserServiceProxy` and `UserServiceImpl` are completely substitutable behind the `UserService` interface.
-- **Interface Segregation Principle (ISP):** Focused interfaces like `Identifiable`, `VisitFinishedListener`, and `PharmacyBillingStore` ensure classes only depend on the methods they actually need.
-- **Dependency Inversion Principle (DIP):** High-level services and controllers depend on abstractions (`UserService`, `BillingService`, `PharmacyService`, `VisitFinishedListener`, `PharmacyBillingStore`) rather than concrete file or UI implementations.
+- **SRP:** UI screens handle display/input; services orchestrate rules; models enforce invariants and transitions; `storage` handles disk I/O.
+- **OCP:** Adding a new `AppointmentStatus` or `InvoiceStatus` only requires a new state subclass and enum constant.
+- **LSP:** `UserServiceProxy` and `UserServiceImpl` are fully substitutable behind `UserService`.
+- **ISP:** Focused interfaces (`Identifiable`, `VisitFinishedListener`, `PharmacyBillingStore`) keep dependencies minimal.
+- **DIP:** Controllers and services depend on interfaces (`UserService`, `BillingService`, `PharmacyService`, `VisitFinishedListener`, `PharmacyBillingStore`).
 
 ---
 
@@ -287,18 +225,19 @@ alymoataz-hospital-management-system/
 
 | Pattern | Category | Classes Involved | Problem Solved |
 | :--- | :--- | :--- | :--- |
-| **Builder** | Creational | `Patient.Builder`, `PharmacyPrescription.Builder` | Separates step-by-step construction and full validation from instantiation so half-filled or invalid patients/prescriptions can never exist. |
-| **Protection Proxy** | Structural | `UserServiceProxy`, `UserServiceImpl`, `UserService` | Intercepts user-management calls to enforce admin-only authorization checks without cluttering core persistence/service logic. |
-| **State** | Behavioral | `AppointmentState` (+ 6 states), `InvoiceState` (+ `OpenInvoiceState`, `UnpaidState`, `PartiallyPaidState`, `PaidState`) | Encapsulates valid transitions and allowed operations for every appointment and invoice lifecycle state. |
-| **Observer** | Behavioral | `VisitNotifier`, `VisitFinishedEvent`, `VisitFinishedListener` | Decouples `ConsultationService` from `QueueService`, `AppointmentService`, Pharmacy, and Billing when a visit is completed. |
+| **Builder** | Creational | `Patient.Builder`, `PharmacyPrescription.Builder` | Separates step-by-step construction and validation from instantiation. |
+| **Protection Proxy** | Structural | `UserServiceProxy`, `UserServiceImpl`, `UserService` | Enforces admin-only authorization checks without cluttering core service logic. |
+| **Facade** | Structural | `ReportService` | Provides a single simplified interface over `QueueService`, `ConsultationService`, `PharmacyService`, `BillingService`, and `PharmacyBillingModule` so the dashboard and reports controllers do not coordinate multiple subsystems directly. |
+| **State** | Behavioral | `AppointmentState` (+ 6 states), `InvoiceState` (+ `OpenInvoiceState`, `UnpaidState`, `PartiallyPaidState`, `PaidState`) | Encapsulates valid transitions and allowed operations per lifecycle state. |
+| **Observer** | Behavioral | `VisitNotifier`, `VisitFinishedEvent`, `VisitFinishedListener` | Decouples `ConsultationService` from `QueueService`, `AppointmentService`, Pharmacy, and Billing. |
 
 ---
 
 ## 10. Requirements
 
-- **JDK 21** or later (configured via `<maven.compiler.release>21</maven.compiler.release>` in `pom.xml`)
-- **JavaFX 21.0.1** (`javafx-controls` and `javafx-fxml` are fetched automatically by Maven)
-- No global Maven installation is required — the repository includes `mvnw` and `mvnw.cmd`
+- **JDK 21** or later (`<maven.compiler.release>21</maven.compiler.release>`)
+- **JavaFX 21.0.1** (fetched automatically by Maven)
+- No global Maven install required (`mvnw` and `mvnw.cmd` are included)
 
 ---
 
@@ -314,55 +253,56 @@ Open a terminal in the project root directory (the folder containing `pom.xml`) 
 ./mvnw javafx:run
 ```
 
-Alternatively, open the repository as a **Maven project** in **IntelliJ IDEA** (or another Java IDE) and either run `careflow.Main` or execute the Maven `javafx:run` goal.
+> **Note:** `pom.xml` currently lists `<mainClass>Main</mainClass>` instead of `careflow.Main`. If `javafx:run` reports that `Main` cannot be found, either update `<mainClass>careflow.Main</mainClass>` in `pom.xml` or run `careflow.Main` directly from IntelliJ IDEA.
 
-> **Important:** Always launch the application from the same working directory so it reads and writes the same `.ser` data files.
+Always launch the application from the same working directory so it reads and writes the same `.ser` data files.
 
 ---
 
 ## 12. Login Credentials
 
-On the first run, `UserServiceImpl.createDefaultAdmin()` automatically creates a default **ADMIN** account if no users file exists. Once signed in as Admin, open the **Users** screen to create accounts for `RECEPTIONIST`, `DOCTOR`, `PHARMACIST`, and `ACCOUNTANT` roles.
+On first run, `UserServiceImpl.createDefaultAdmin()` automatically creates a default **ADMIN** account if no users file exists. Sign in as Admin and use the **Users** screen to create `RECEPTIONIST`, `DOCTOR`, `PHARMACIST`, and `ACCOUNTANT` accounts.
 
 ---
 
 ## 13. Data Storage & Persistence
 
-- **Format:** Java object serialization (`.ser` binary files) managed by `careflow.storage.FileHandler` and `PharmacyBillingFileStore`.
+- **Format:** Java binary serialization (`.ser`) via `FileHandler` and `PharmacyBillingFileStore`.
 - **Location:** Written directly in the application's working directory.
-- **Auto-Save & Load:** Data is loaded on startup and saved automatically after every creation, edit, status transition, dispensing operation, or payment.
-- **First Launch:** Missing `.ser` files start cleanly as empty collections. `DepartmentService` seeds 7 default departments, and `UserServiceImpl` creates the default Admin account.
-- **Unique ID Generation:** `FileHandler.nextId(prefix, list)` generates sequential prefixed IDs (e.g., `D`, `DR`, `A`, `CON`, `PRE`) that continue cleanly across restarts.
-- **Safe Rollback:** Services mutate copies or save old field values before calling `FileHandler.save(...)`. If saving fails (`StorageException`), changes are reverted in memory so no inconsistent state remains.
-- **Reset:** Delete the generated `.ser` files from the working directory to reset the application to a clean initial state.
+- **Auto-Save & Load:** Loaded on startup (or lazily for Pharmacy/Billing) and saved on every mutation.
+- **Safe Rollback:** Services mutate copies or store old values before saving; if `StorageException` is thrown, changes are reverted in memory.
+- **Reset:** Delete the generated `.ser` files from the working directory.
 
 ---
 
 ## 14. Validation Rules & Edge Cases
 
-- **Authentication & Users:** Blank usernames/passwords and deactivated accounts are rejected at login. Unauthorized calls to `UserServiceProxy` throw `UnauthorizedException`.
-- **Patients:** Name is required, phone must be exactly 11 digits (`\d{11}`), and date of birth is required and cannot be in the future. Inactive patients cannot book appointments.
-- **Doctors & Departments:** Department and doctor names and specialties cannot be blank; duplicate department names are rejected (case- and whitespace-normalized). Consultation fees must be positive numbers (`> 0`). Working schedules require at least one day, `startTime < endTime`, and hours long enough to fit at least one slot. Departments with active doctors cannot be deactivated.
-- **Appointments:** Cannot book in the past, outside a doctor's working schedule, for an inactive doctor/patient, or into an occupied slot. Cancelled appointments release their slot; completed, cancelled, and no-show appointments reject further changes.
-- **Queue & Consultations:** Check-in requires a `BOOKED` appointment for that patient and doctor on the current day and blocks duplicate check-ins. Vital signs must fall within valid bounds (`temperature: 30–45 °C`, `heart rate: 20–250 bpm`, `blood pressure: 40–300`, `weight: > 0`), and prescription quantities must be positive whole numbers. Finished consultations cannot be re-completed.
-- **Pharmacy:** Medication prices must be positive with at most 2 decimal places; stock and reorder levels cannot be negative. Dispensing quantities must be at least 1 and cannot exceed available stock. Rejections require a non-empty reason, and handled prescriptions cannot be processed again.
-- **Billing:** All amounts use `BigDecimal` rounded to 2 decimal places via `Money` (rejecting inputs with more than 2 decimal places). Payments and discounts must be greater than `0` and cannot exceed the remaining balance. Discounts are permitted only on `UNPAID` invoices. `PAID` invoices reject all further payments, discounts, and charges.
+- **Authentication & Users:** Blank usernames/passwords and deactivated accounts are rejected. Non-admin calls to `UserServiceProxy` throw `UnauthorizedException`.
+- **Patients:** Name required; phone must be 11 digits (`\d{11}`); date of birth required and not in the future. Inactive patients cannot book appointments.
+- **Doctors & Departments:** Names/specialties required; duplicate department names rejected; fee `> 0`; working schedules require at least one day, `startTime < endTime`, and space for at least one slot. Departments with active doctors cannot be deactivated.
+- **Appointments:** No past, out-of-hours, inactive-entity, or double-booked slots. Cancelled appointments free their slot; final states refuse changes.
+- **Queue & Consultations:** Check-in requires a `BOOKED` appointment for today and blocks duplicates. Vitals bounds: temperature `30–45 °C`, heart rate `20–250 bpm`, blood pressure `40–300`, weight `> 0`. Prescription quantities must be positive integers.
+- **Pharmacy:** Prices `> 0` with max 2 decimals; stock and reorder levels `>= 0`. Dispense quantities `>= 1` and `<=` stock. Rejections require a non-empty reason.
+- **Billing:** `BigDecimal` rounded to 2 decimals via `Money`. Payments and discounts must be `> 0` and `<=` remaining balance. Discounts allowed only on `UNPAID` invoices.
 
 ---
 
 ## 15. Exception Handling & Failure Recovery
 
-- **`StorageException`:** Raised when reading or writing `.ser` files fails. Caught in `CareFlowApp` on startup and in services during updates to trigger rollback and display user-friendly `Dialogs.showError(...)` alerts without crashing.
-- **`UnauthorizedException`:** Raised by `UserServiceProxy` when a non-admin attempts restricted user-management actions.
-- **`BillingException` & `PharmacyException`:** Unchecked domain exceptions (extending `IllegalStateException`) used to surface invalid billing/pharmacy state transitions cleanly to the GUI layer.
-- **Graceful UI Fallbacks:** `PharmacyBillingScreens` catches runtime load failures and displays an inline error message instead of crashing the main window.
+- **`StorageException`:** Caught on startup and during service saves to trigger rollback and display user-friendly `Dialogs.showError(...)` alerts.
+- **`UnauthorizedException`:** Thrown by `UserServiceProxy` for unauthorized admin actions.
+- **`BillingException` & `PharmacyException`:** Unchecked exceptions (extending `IllegalStateException`) caught by the GUI layer and shown cleanly in dialogs.
+- **Graceful UI Fallbacks:** `PharmacyBillingScreens` catches load failures and displays an inline error label instead of crashing the window.
 
 ---
 
 ## 16. UML Diagrams
 
-Editable draw.io diagrams are included in the repository root and match the implemented codebase:
+Editable draw.io diagrams are included in the repository root:
+- `Project Use case diagram.drawio` — System actors and use cases across all roles
+- `Project UML class diagram.drawio` — Complete class diagram of the CareFlow system
 - `UML Package Diagram.drawio` — Layered package dependencies (`careflow.gui`, `careflow.service`, `careflow.model`, `careflow.storage`, `careflow.util`)
-- `Project UML Appointment State Diagram.drawio` — Appointment lifecycle states and transition methods
-- `Invoice State Diagram.drawio` — Invoice states, payment guards, and allowed actions
-- `Visit Billing Sequence Diagram.drawio` — Sequence from clicking **Complete Visit** in `ConsultationScreen` to saving the generated `Invoice`
+- `Project UML Appointment State Diagram.drawio` — Appointment lifecycle states and transitions
+- `Project UML Booking Sequence Diagram.drawio` — Appointment booking sequence flow
+- `Invoice State Diagram.drawio` — Invoice states, payment guards, and allowed actions *(note: references legacy `Result.fail` label; current code throws `BillingException`)*
+- `Visit Billing Sequence Diagram.drawio` — Consultation completion to invoice sequence *(note: references legacy `Repository<Invoice>` and `Result<Invoice>` labels; current code uses `PharmacyBillingStore` and unchecked exceptions)*[cite: 17]
