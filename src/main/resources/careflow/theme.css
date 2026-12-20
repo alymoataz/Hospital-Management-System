@@ -1,0 +1,345 @@
+/* =====================================================
+   CareFlow theme. One stylesheet for the whole app.
+   Owner: Person 1. Others use the style classes below
+   and ask for new ones instead of styling by hand.
+   ===================================================== */
+
+.root {
+    /* palette taken from the CareFlow mockups in the project PDF */
+    -navy: #0f2a43;
+    -navy-hover: #173a5a;
+    -navy-active: #1f4f78;
+    -bg: #f3f6fa;
+    -surface: #ffffff;
+    -border: #dbe6f0;
+    -text: #12304d;
+    -muted: #7a8ca1;
+    -blue: #2a78c9;
+    -blue-dark: #1f63ab;
+    -teal: #16a39a;
+    -orange: #f4a340;
+    -purple: #7b68c8;
+    -green: #22a06b;
+    -red: #e5534b;
+
+    -fx-font-family: "Segoe UI", "Arial", sans-serif;
+    -fx-font-size: 13px;
+    -fx-accent: -blue;
+    -fx-focus-color: -blue;
+    -fx-faint-focus-color: transparent;
+}
+
+.label {
+    -fx-text-fill: -text;
+}
+
+/* ---------- layout areas ---------- */
+
+.content {
+    -fx-background-color: -bg;
+    -fx-padding: 24;
+}
+
+.top-bar {
+    -fx-background-color: -surface;
+    -fx-border-color: transparent transparent -border transparent;
+    -fx-padding: 14 24 14 24;
+}
+
+.page-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text;
+}
+
+.page-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: -muted;
+}
+
+.status-chip {
+    -fx-background-color: #e8f0f7;
+    -fx-background-radius: 8;
+    -fx-padding: 5 12 5 12;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -green;
+}
+
+/* ---------- sidebar ---------- */
+
+.sidebar {
+    -fx-background-color: -navy;
+    -fx-padding: 18 12 18 12;
+}
+
+.sidebar-brand {
+    -fx-text-fill: white;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+
+.sidebar-brand-sub {
+    -fx-text-fill: #8fb2d1;
+    -fx-font-size: 10px;
+}
+
+.nav-button {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 8;
+    -fx-text-fill: #c9d9e8;
+    -fx-font-size: 14px;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 10 14 10 14;
+    -fx-cursor: hand;
+}
+
+.nav-button:hover {
+    -fx-background-color: -navy-hover;
+    -fx-text-fill: white;
+}
+
+.nav-button:focused {
+    -fx-border-color: #8fb2d1;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+}
+
+/* put this class on the button of the screen that is open right now */
+.nav-button-active,
+.nav-button-active:hover {
+    -fx-background-color: -navy-active;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+}
+
+.user-box {
+    -fx-background-color: -navy-hover;
+    -fx-background-radius: 10;
+    -fx-padding: 10;
+}
+
+.user-name {
+    -fx-text-fill: white;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.user-role {
+    -fx-text-fill: #8fb2d1;
+    -fx-font-size: 10px;
+}
+
+/* ---------- cards (dashboard and panels) ---------- */
+
+.card {
+    -fx-background-color: -surface;
+    -fx-background-radius: 12;
+    -fx-border-color: -border;
+    -fx-border-radius: 12;
+    -fx-padding: 16;
+    -fx-effect: dropshadow(gaussian, rgba(15, 42, 67, 0.06), 8, 0, 0, 2);
+}
+
+.card-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text;
+}
+
+.card-value {
+    -fx-font-size: 26px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text;
+}
+
+.card-note {
+    -fx-font-size: 11px;
+    -fx-text-fill: -muted;
+}
+
+/* small colored square next to a dashboard card title */
+.icon-box {
+    -fx-background-radius: 8;
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+    -fx-pref-width: 28;
+    -fx-pref-height: 28;
+}
+.icon-blue   { -fx-background-color: -blue; }
+.icon-teal   { -fx-background-color: -teal; }
+.icon-orange { -fx-background-color: -orange; }
+.icon-purple { -fx-background-color: -purple; }
+
+/* ---------- buttons ---------- */
+
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-success {
+    -fx-background-insets: 0;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 9 18 9 18;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+
+.btn-primary { -fx-background-color: -blue; -fx-text-fill: white; }
+.btn-primary:hover { -fx-background-color: -blue-dark; }
+
+.btn-secondary {
+    -fx-background-color: -surface;
+    -fx-text-fill: -text;
+    -fx-border-color: -border;
+}
+.btn-secondary:hover { -fx-background-color: #eef3f8; }
+
+.btn-danger { -fx-background-color: -red; -fx-text-fill: white; }
+.btn-danger:hover { -fx-background-color: #c9423b; }
+
+.btn-success { -fx-background-color: -green; -fx-text-fill: white; }
+.btn-success:hover { -fx-background-color: #1a8558; }
+
+/* keyboard focus must stay visible */
+.btn-primary:focused,
+.btn-secondary:focused,
+.btn-danger:focused,
+.btn-success:focused {
+    -fx-border-color: -navy;
+    -fx-border-width: 2;
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-danger:disabled,
+.btn-success:disabled {
+    -fx-opacity: 0.5;
+}
+
+/* ---------- forms ---------- */
+
+.field-label {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text;
+}
+
+.text-field,
+.password-field,
+.combo-box {
+    -fx-background-color: #f6f9fc;
+    -fx-background-radius: 8;
+    -fx-border-color: -border;
+    -fx-border-radius: 8;
+    -fx-padding: 8 10 8 10;
+    -fx-prompt-text-fill: -muted;
+}
+
+.text-field:focused,
+.password-field:focused,
+.combo-box:focused {
+    -fx-background-color: white;
+    -fx-border-color: -blue;
+    -fx-border-width: 2;
+}
+
+.error-label {
+    -fx-text-fill: -red;
+    -fx-font-size: 12px;
+}
+
+.success-label {
+    -fx-text-fill: -green;
+    -fx-font-size: 12px;
+}
+
+.empty-state {
+    -fx-text-fill: -muted;
+    -fx-font-size: 14px;
+}
+
+/* ---------- tables ---------- */
+
+.table-view {
+    -fx-background-color: -surface;
+    -fx-background-radius: 10;
+    -fx-border-color: -border;
+    -fx-border-radius: 10;
+    -fx-table-cell-border-color: transparent;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: -bg;
+    -fx-background-radius: 10 10 0 0;
+}
+
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: -bg;
+    -fx-size: 36;
+    -fx-border-color: transparent transparent -border transparent;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: -muted;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
+.table-row-cell {
+    -fx-background-color: -surface;
+    -fx-cell-size: 38;
+    -fx-border-color: transparent;
+}
+
+.table-row-cell:odd {
+    -fx-background-color: #f9fbfd;
+}
+
+.table-row-cell:selected {
+    -fx-background-color: #dcebfa;
+}
+
+.table-cell {
+    -fx-text-fill: -text;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 0 10 0 10;
+}
+
+.table-row-cell:selected .table-cell {
+    -fx-text-fill: -text;
+}
+
+/* ---------- status badges (put on a Label) ---------- */
+
+.badge {
+    -fx-background-radius: 10;
+    -fx-padding: 3 10 3 10;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.badge-success { -fx-background-color: #e3f5ec; -fx-text-fill: #1c8a5c; }
+.badge-warning { -fx-background-color: #fdf0dc; -fx-text-fill: #b9721b; }
+.badge-danger  { -fx-background-color: #fce6e4; -fx-text-fill: #c23b33; }
+.badge-info    { -fx-background-color: #e1eefb; -fx-text-fill: #1f63ab; }
+
+/* ---------- login screen ---------- */
+
+.login-pane {
+    -fx-background-color: -navy;
+}
+
+.login-card {
+    -fx-background-color: -surface;
+    -fx-background-radius: 16;
+    -fx-padding: 32;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 24, 0, 0, 6);
+}
+
+.login-title {
+    -fx-font-size: 24px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -text;
+}
